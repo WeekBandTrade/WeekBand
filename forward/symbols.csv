@@ -4,6 +4,7 @@
 # Left out: SpaceX (SPCX, listed 2026-06-12) and Anthropic (ANT, listed 2026-11-19): too little history, no forecast.
 # Symbols are Yahoo Finance tickers; on TradingView BRK-B is BRK.B.
 # This list never changes. Any change needs a dated note below this line.
+# 2026-12-06: SpaceX (SPCX) and Anthropic (ANT) stay excluded for good, also once they have enough history for a forecast.
 symbol,name,market_cap_usd_bn
 SPY,SPDR S&P 500 ETF,
 QQQ,Invesco QQQ Trust,

@@ -30,8 +30,10 @@ def test_score_skips_done_rows_and_rows_without_prices():
     def get(sym, start, end):
         return prices.get(sym, pd.Series(dtype=float))
 
-    out = score(f, {("2026-12-04", "SPY")}, datetime(2026, 12, 12, 9, tzinfo=NY), get)
+    missing = []
+    out = score(f, {("2026-12-04", "SPY")}, datetime(2026, 12, 12, 9, tzinfo=NY), get, missing)
     assert out["symbol"].tolist() == ["AAPL", "NEW"]  # SPY already scored, XYZ has no prices yet
+    assert missing == ["2026-12-04 XYZ"]
     assert math.isclose(out.loc[0, "move_log"], math.log(1.06)) and out.loc[0, "result"] == "inside wide"
     assert out.loc[1, "result"] == "no forecast"
     assert out.loc[0, "close_date"] == "2026-12-11"

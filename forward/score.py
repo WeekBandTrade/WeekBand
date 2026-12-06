@@ -18,7 +18,9 @@ later day if the exchange closed unexpectedly in between. A row is scored once c
 A tie counts as inside. Rows are only ever appended, never changed or removed. A symbol whose prices cannot be
 downloaded stays unscored and is tried again on the next run.
 
-    uv run forward/score.py
+    uv run forward/score.py [--strict]
+
+--strict writes nothing and exits 1 if any due row lacks prices (the weekly job uses it: never a partial week).
 """
 from __future__ import annotations
 
@@ -64,8 +66,10 @@ def download(symbol: str, start: str, end: str) -> pd.Series:
     return pd.Series(close.to_numpy(float), index=[d.date().isoformat() for d in close.index])
 
 
-def score(forecasts: pd.DataFrame, done: set[tuple[str, str]], now: datetime, get=download) -> pd.DataFrame:
-    """New result rows for the due, unscored forecasts; `get(symbol, start, end)` returns closes by date."""
+def score(forecasts: pd.DataFrame, done: set[tuple[str, str]], now: datetime, get=download,
+          missing: list[str] | None = None) -> pd.DataFrame:
+    """New result rows for the due, unscored forecasts; `get(symbol, start, end)` returns closes by date.
+    Symbols left unscored for lack of prices are added to `missing`."""
     out = []
     for r in forecasts.itertuples(index=False):
         if (r.forecast_from, r.symbol) in done or not due(r.forecast_date, now):  # close_date is never before forecast_date
@@ -80,6 +84,8 @@ def score(forecasts: pd.DataFrame, done: set[tuple[str, str]], now: datetime, ge
             if r.forecast_from not in closes.index or len(after) < HORIZON:
                 print(f"warning: no closes for {r.symbol} from {r.forecast_from} to its 5th session yet: tried again next run",
                       file=sys.stderr)
+                if missing is not None:
+                    missing.append(f"{r.forecast_from} {r.symbol}")
                 continue
             day5 = after[HORIZON - 1]
             if not due(day5, now):
@@ -95,12 +101,17 @@ def score(forecasts: pd.DataFrame, done: set[tuple[str, str]], now: datetime, ge
 
 
 def main() -> int:
+    strict = "--strict" in sys.argv[1:]  # write nothing unless every due row can be scored
     weeks = sorted(p for p in HERE.glob("*.csv") if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.csv", p.name))
     forecasts = pd.concat([pd.read_csv(p, dtype={"symbol": str}) for p in weeks], ignore_index=True)
     old = pd.read_csv(RESULTS, dtype=str) if RESULTS.exists() else pd.DataFrame(columns=COLS)
     if list(old.columns) != COLS:
         sys.exit(f"{RESULTS} has unexpected columns: not touching it")
-    new = score(forecasts, set(zip(old["forecast_from"], old["symbol"])), datetime.now(NY))
+    missing: list[str] = []
+    new = score(forecasts, set(zip(old["forecast_from"], old["symbol"])), datetime.now(NY), missing=missing)
+    if strict and missing:
+        print(f"error: no prices for {', '.join(missing)}: nothing written", file=sys.stderr)
+        return 1
     if new.empty:
         print("nothing to score yet")
         return 0
