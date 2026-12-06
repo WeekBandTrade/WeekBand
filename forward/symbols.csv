@@ -1,0 +1,30 @@
+# WeekBand forward tracker: fixed symbol list, set on 2026-12-06 (market caps at the close of Friday 2026-12-04).
+# Rule: SPY, QQQ, IWM, plus the 20 largest US companies by market cap that WeekBand can forecast on 2026-12-04,
+# one share class per company (Alphabet: GOOGL). Source: companiesmarketcap.com, "Largest American companies".
+# Left out: SpaceX (SPCX, listed 2026-06-12) and Anthropic (ANT, listed 2026-11-19): too little history, no forecast.
+# Symbols are Yahoo Finance tickers; on TradingView BRK-B is BRK.B.
+# This list never changes. Any change needs a dated note below this line.
+symbol,name,market_cap_usd_bn
+SPY,SPDR S&P 500 ETF,
+QQQ,Invesco QQQ Trust,
+IWM,iShares Russell 2000 ETF,
+AAPL,Apple,5026
+GOOGL,Alphabet,3463
+NVDA,NVIDIA,3351
+MSFT,Microsoft,3341
+AMZN,Amazon,2752
+TSLA,Tesla,1623
+META,Meta Platforms,1599
+AVGO,Broadcom,1514
+LLY,Eli Lilly,1268
+BRK-B,Berkshire Hathaway,1236
+WMT,Walmart,1003
+JPM,JPMorgan Chase,844
+MU,Micron Technology,825
+V,Visa,804
+AMD,AMD,747
+XOM,Exxon Mobil,662
+JNJ,Johnson & Johnson,646
+MA,Mastercard,582
+ABBV,AbbVie,512
+COST,Costco,490
