@@ -1,9 +1,9 @@
 //@version=6
 // This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © WeekBand
-// WeekBand Risk Tool: a volatility risk tool on a linear model. A risk tool, not a signal: it shows how far the price
-// has typically moved in 5 trading days, where a volatility stop would sit, and how large a position that stop allows.
-// It never says when to enter or leave a trade.
+// WeekBand Risk Tool: a volatility risk tool on a linear model. A risk tool, not a signal: it shows where the close
+// 5 trading days ahead has typically landed (not how far the price can move on the way) and how large a position a
+// stop allows on your account. It never says when to enter or leave a trade.
 // Forecast: log annualised volatility of the next 5 trading days = intercept + coef . clip(z, -5, 5), z = (x - mean) / std
 // of the 20 inputs, each computed exactly as when the model was fitted.
 // Bands, regime and size use constants frozen when the model was exported.
@@ -63,13 +63,15 @@ const string G_ALERT = "Alerts"
 const string G_DATA = "Data"
 const string G_WL = "Watchlist (up to 20 symbols)"
 const string G_VIEW = "View / Ansicht"
-dispMode  = input.string("Simple", "Display / Anzeige", options = ["Simple", "Standard"], display = display.none, group = G_VIEW, tooltip = "Simple: plain sentences in English or German, no σ. Standard: every number, in English.\n\nDE: Simple: einfache Sätze auf Englisch oder Deutsch, ohne σ. Standard: alle Zahlen, auf Englisch.")
+dispMode  = input.string("Simple", "Display / Anzeige", options = ["Simple", "Simple + full chart", "Standard"], display = display.none, group = G_VIEW, tooltip = "Simple: plain sentences in English or German, no σ, and only the typical range on the chart. Simple + full chart: the same sentences with the wide range, the background colour and the long audit table. Standard: every number, in English.\n\nDE: Simple: einfache Sätze auf Englisch oder Deutsch, ohne σ, im Chart nur der übliche Bereich. Simple + full chart: dieselben Sätze, dazu der weite Bereich, die Hintergrundfarbe und die lange Prüftabelle. Standard: alle Zahlen, auf Englisch.")
 lang      = input.string("English", "Language / Sprache", options = ["English", "Deutsch"], display = display.none, group = G_VIEW)
+// The plain Simple view shows less: no wide range (±2σ), no regime background, a short audit table
+lean      = dispMode == "Simple"
 lite      = input.bool(false, "Lite: only bands, projection and warnings", group = G_SHOW)
 showB1    = input.bool(true, "±1σ band (made 5 bars earlier)", group = G_SHOW)
 showB2    = input.bool(true, "±2σ band (made 5 bars earlier)", group = G_SHOW)
 showProj  = input.bool(true, "Today's bands projected 5 bars ahead (dashed)", group = G_SHOW)
-showLvl   = input.bool(true, "Stop and two targets", group = G_SHOW)
+showLvl   = input.bool(true, "Range edge labels and your stop line", group = G_SHOW)
 showSizer = input.bool(true, "Position sizer", group = G_SHOW)
 showBg    = input.bool(true, "Regime background", group = G_SHOW)
 showRegLb = input.bool(true, "Regime label", group = G_SHOW)
@@ -78,8 +80,8 @@ showTbl   = input.bool(true, "Corner table", group = G_SHOW)
 showWl    = input.bool(false, "Watchlist table", group = G_SHOW)
 // The pre-trade check (traffic light) is held back until it passes our internal test (decided 2026-12-06):
 // off, with no input to turn it on. An update turns it back on with CHECK_ON = true and brings back the
-// "Risk check" and "Panel position" inputs. Before that, rule 0 must rate an untested market grey (decided the
-// same day: an untested market never shows green); today the rules do not.
+// "Risk check" and "Panel position" inputs. Its rules were cut down to four checks after the external review of the
+// same day; they rate a symbol that is not validated grey.
 const bool CHECK_ON = false
 showChk   = CHECK_ON
 panelPos  = "Top centre / Oben Mitte"
@@ -89,7 +91,7 @@ account   = input.float(10000.0, "Account / Konto", minval = 0, display = displa
 accCcy    = input.string("USD", "Account currency / Kontowährung (ISO)", display = display.none, group = G_RISK)
 riskPct   = input.float(1.0, "Risk % / Risiko %", minval = 0, maxval = 100, step = 0.1, display = display.none, group = G_RISK)
 entryIn   = input.float(0.0, "Planned entry / Geplanter Einstieg", minval = 0, display = display.none, group = G_RISK, tooltip = "The price you plan to enter at. 0 = the last close.\n\nDE: Der Preis, zu dem du einsteigen willst. 0 = letzter Schlusskurs.")
-stopIn    = input.float(0.0, "Your stop / Dein Stopp", minval = 0, display = display.none, group = G_RISK, tooltip = "The price at which you would close the trade with a loss. 0 = no stop: the size is worked out for a stop at the edge of the normal range.\n\nDE: Der Preis, bei dem du den Trade mit Verlust schliessen würdest. 0 = kein Stopp: Die Grösse wird für einen Stopp am Rand der normalen Bewegung berechnet.")
+stopIn    = input.float(0.0, "Your stop / Dein Stopp", minval = 0, display = display.none, group = G_RISK, tooltip = "The price at which you would close the trade with a loss. 0 = no stop: the size is worked out for a stop at the edge of the typical range.\n\nDE: Der Preis, bei dem du den Trade mit Verlust schliessen würdest. 0 = kein Stopp: Die Grösse wird für einen Stopp an der Grenze des üblichen Bereichs berechnet.")
 alBand    = input.bool(false, "Alert: confirmed bar touches the plotted ±1σ band", group = G_ALERT)
 alExtreme = input.bool(false, "Alert: regime turns extreme", group = G_ALERT)
 alEarn    = input.bool(false, "Alert: earnings warning turns on", group = G_ALERT)
@@ -119,8 +121,9 @@ wlSym20 = input.symbol("", "20", group = G_WL)
 // Lite keeps the bands, the projection and the warnings; every other element is off whatever its toggle says.
 lvlOn   = showLvl and not lite
 sizerOn = showSizer and not lite
-bgOn    = showBg and not lite
-// With the corner table on, its regime row already says it (both views); the label covered the target labels
+bgOn    = showBg and not lite and not lean
+b2On    = showB2 and not lean
+// With the corner table on, its regime row already says it (both views); the label covered the range labels
 // (Standard) and the check panel (Simple)
 regLbOn = showRegLb and not lite and not showTbl
 // The earnings warning is a warning: lite keeps it
@@ -130,26 +133,34 @@ wlOn    = showWl and not lite
 
 // Heikin Ashi, Renko and other non-standard charts report 1D too, but their OHLC are not the real prices
 isDaily = timeframe.isdaily and timeframe.multiplier == 1 and chart.is_standard
-// The tested stocks and funds are US-listed (their bars share SPY's calendar); crypto was tested on its own bars
-supportedMkt = str.contains("," + SUPPORTED_TYPES + ",", "," + syminfo.type + ",") and (syminfo.type == "crypto" or syminfo.country == "US")
-colWarn = supportedMkt ? color.orange : color.gray   // no status colour on an untested market
+// Two different states. The model calculates wherever its inputs exist: any standard 1D chart with volume gets
+// numbers. Directly validated for the free beta are only daily bars of US-listed stocks and of the three broad ETFs
+// of the markets test. Everything else shows its numbers with a "not validated" note and no status colour. Crypto
+// too: it passed the coverage rule on its own bars (SUPPORTED_TYPES), but in a market that trades every day 5 daily
+// bars are not a trading week.
+const string VALIDATED_FUNDS = ",SPY,QQQ,IWM,"
+validatedMkt = str.contains("," + SUPPORTED_TYPES + ",", "," + syminfo.type + ",") and syminfo.country == "US" and (syminfo.type == "stock" or (syminfo.type == "fund" and str.contains(VALIDATED_FUNDS, "," + syminfo.ticker + ",")))
+colWarn = validatedMkt ? color.orange : color.gray   // no status colour on a symbol that is not validated
 
 // ---------------------------------------------------------------- wording (Simple view and pre-trade check)
 // Every text of the Simple view and the pre-trade check, in English and Swiss German ("ss", "du"), lives here: edit the
 // words in this block, never in the logic. {0}, {1}, ... are filled in by str.format, where a single quote must be
 // written twice. The Standard view stays in English. Same block in both scripts.
-simple = dispMode == "Simple"
+simple = dispMode != "Standard"
 isDe = lang == "Deutsch"
 tx(string k) =>
     switch k
-        "last_close" => isDe ? "Letzter Schlusskurs" : "Last close"
+        "fc_date" => isDe ? "Prognose vom Schlusskurs am {0}" : "Forecast from the close of {0}"
+        "fc_stale" => isDe ? "Veraltet: Prognose vom Schlusskurs am {0}.\nZum neusten Schlusskurs gibt es keine." : "Out of date: forecast from the close of {0}.\nThe newest closed bar has none."
+        "stale" => isDe ? "Prognose ist veraltet (vom {3})" : "Forecast is out of date (from {3})"
+        "stale_size" => isDe ? "keine: Prognose veraltet" : "none: forecast out of date"
         "no_forecast" => isDe ? "Keine Prognose zum letzten Schlusskurs" : "No forecast for the last close"
         "no_forecast_yet" => isDe ? "Noch keine Prognose für dieses Symbol" : "No forecast yet for this symbol"
-        "range1" => isDe ? "Normale Bewegung bis {0}" : "Normal range until {0}"
-        "range2" => isDe ? "Grosse Bewegung bis {0}" : "Wide range until {0}"
+        "range1" => isDe ? "Üblicher Bereich des Schlusskurses am {0}" : "Typical range of the close on {0}"
+        "range2" => isDe ? "Weiter Bereich des Schlusskurses am {0}" : "Wide range of the close on {0}"
         "from_to" => isDe ? "{0} bis {1}" : "{0} to {1}"
-        "range_line" => isDe ? "Normale Bewegung bis {0}: {1} bis {2}" : "Normal range until {0}: {1} to {2}"
-        "range_tip" => isDe ? "5 Handelstage nach dem letzten Schlusskurs. Feiertage kennt das Skript nicht: In einer Woche mit Feiertag enden die 5 Tage einen Handelstag später." : "5 trading days after the last close. The script does not know market holidays: in a week with a holiday the 5 days end one trading day later."
+        "range_line" => isDe ? "Üblicher Bereich des Schlusskurses am {0}: {1} bis {2}" : "Typical range of the close on {0}: {1} to {2}"
+        "range_tip" => isDe ? "Wo der Schlusskurs 5 Handelstage nach dem letzten Schlusskurs üblicherweise liegt. Nicht, wie weit sich der Kurs unterwegs bewegen kann: Innerhalb der 5 Tage erreicht er eine Grenze öfter, als er ausserhalb schliesst. Feiertage kennt das Skript nicht: In einer Woche mit Feiertag enden die 5 Tage einen Handelstag später." : "Where the close 5 trading days after the last close usually lands. Not how far the price can move on the way: within the 5 days it reaches an edge more often than it closes outside. The script does not know market holidays: in a week with a holiday the 5 days end one trading day later."
         "swings_now" => isDe ? "Erwartete Schwankung im {0}-Jahres-Vergleich" : "Expected swings vs. the last {0} years"
         "swings_now_1" => isDe ? "Erwartete Schwankung im Vergleich zum letzten Jahr" : "Expected swings vs. the last year"
         "reg_low" => isDe ? "tiefer als normal" : "lower than normal"
@@ -157,14 +168,14 @@ tx(string k) =>
         "reg_high" => isDe ? "höher als normal" : "higher than normal"
         "reg_extreme" => isDe ? "viel höher als normal" : "much higher than normal"
         "reg_n/a" => isDe ? "noch unbekannt" : "not known yet"
-        "stop_out" => isDe ? "Stopp ausserhalb der normalen Bewegung" : "Stop outside the normal range"
-        "at_or_below" => isDe ? "bei oder unter {0}" : "at or below {0}"
-        "at_or_above" => isDe ? "bei oder über {0}" : "at or above {0}"
+        "edge" => isDe ? "Grenze des üblichen Bereichs" : "Edge of the typical range"
         "your_stop" => isDe ? "Dein Stopp" : "Your stop"
         "stop_word" => isDe ? "Stopp" : "Stop"
         "size" => isDe ? "Grösse" : "Size"
+        "size_edge" => isDe ? "für einen Stopp bei {0}, der Grenze des üblichen Bereichs" : "for a stop at {0}, the edge of the typical range"
         "size_with" => isDe ? "Mit {0} {1} und {2} % Risiko" : "With {0} {1} and {2} % risk"
-        "at_most_worth" => isDe ? "höchstens {0} {1}, Wert {2} {3}" : "at most {0} {1}, worth {2} {3}"
+        "at_most_worth" => isDe ? "höchstens {0} {1}, Wert {2} {3}, Verlust am Stopp {4} {5}" : "at most {0} {1}, worth {2} {3}, loss at the stop {4} {5}"
+        "limited" => isDe ? "Grösse durch das Konto begrenzt, nicht durch das Risiko" : "Size limited by account, not by risk"
         "unit_stock" => isDe ? "Aktien" : "shares"
         "unit_stock_1" => isDe ? "Aktie" : "share"
         "unit_fund" => isDe ? "Anteile" : "shares"
@@ -172,23 +183,21 @@ tx(string k) =>
         "unit_other" => isDe ? "Einheiten" : "units"
         "unit_other_1" => isDe ? "Einheit" : "unit"
         "earn_row" => isDe ? "Quartalszahlen in den nächsten 5 Tagen" : "Earnings in the next 5 days"
-        "earn_yes" => isDe ? "erwartet am {0}, nicht eingerechnet" : "expected {0}, not in the ranges"
-        "earn_none" => isDe ? "keine bekannt" : "none known"
-        "earn_label" => isDe ? "Quartalszahlen erwartet am {0}\nnicht eingerechnet" : "Earnings expected {0}\nnot in the ranges"
-        "not_tested" => isDe ? "Auf diesem Markt nicht getestet. Die Zahlen werden trotzdem gezeigt." : "Not tested on this market. The numbers are shown anyway."
+        "earn_note" => isDe ? "Quartalszahlen fallen in dieses 5-Tage-Fenster. Der Bereich kann zu eng sein." : "Earnings fall inside this 5-day window. The range may be too narrow."
+        "earn_none" => isDe ? "keine in diesem Fenster" : "none in this window"
+        "earn_unknown" => isDe ? "Termin der Quartalszahlen unbekannt" : "Earnings date unknown"
+        "not_validated" => isDe ? "Auf diesem Symbol nicht validiert. Validiert: Tagescharts von US-Aktien sowie SPY, QQQ, IWM. Die Zahlen werden trotzdem gezeigt." : "Not validated on this symbol. Validated: daily charts of US stocks and of SPY, QQQ, IWM. The numbers are shown anyway."
+        "not_validated_crypto" => isDe ? "Krypto ist nicht validiert: Es wird jeden Tag gehandelt, 5 Tagesbalken sind also keine Handelswoche. Die Zahlen werden trotzdem gezeigt." : "Crypto is not validated: it trades every day, so 5 daily bars are not a trading week. The numbers are shown anyway."
         "not_daily" => isDe ? "Funktioniert nur im Tageschart. Wechsle auf 1D mit Kerzen, Balken oder Linie." : "Works on daily charts only. Switch to 1D with candles, bars or a line."
-        "footer" => isDe ? "Zeigt, wie weit sich der Kurs in 5 Handelstagen normalerweise bewegt.\nOb du handeln sollst, sagt es nicht." : "Shows how far the price normally moves in 5 trading days.\nIt does not tell you whether to trade."
+        "footer" => isDe ? "Zeigt, wo der Schlusskurs in 5 Handelstagen üblicherweise liegt,\nnicht wie weit sich der Kurs unterwegs bewegen kann.\nOb du handeln sollst, sagt es nicht." : "Shows where the close 5 trading days ahead usually lands,\nnot how far the price can move on the way.\nIt does not tell you whether to trade."
         "light_green" => isDe ? "Risiko-Check: Grün" : "Risk check: Green"
         "light_yellow" => isDe ? "Risiko-Check: Gelb" : "Risk check: Yellow"
         "light_red" => isDe ? "Risiko-Check: Rot" : "Risk check: Red"
         "light_grey" => isDe ? "Risiko-Check: keine Bewertung" : "Risk check: not rated"
-        "outside_band" => isDe ? "Stopp liegt ausserhalb der normalen Bewegung, Grösse passt zu {0} % Risiko" : "Stop is outside the normal range, size fits {0} % risk"
-        "inside_band" => isDe ? "Stopp liegt innerhalb der normalen Bewegung" : "Stop is inside the normal range"
-        "earnings" => isDe ? "Earnings am {3}: Bewegung kann viel grösser sein" : "Earnings on {3}: the move can be much larger"
-        "earn_unknown" => isDe ? "Earnings-Termin unbekannt" : "Earnings date unknown"
+        "outside_band" => isDe ? "Nichts gefunden: Grösse passt zum Konto, Prognose aktuell, Symbol validiert, Stopp ausserhalb des üblichen Bereichs" : "Nothing found: size fits the account, forecast is current, symbol validated, stop outside the typical range"
+        "inside_band" => isDe ? "Dein Stopp liegt innerhalb des üblichen Bereichs" : "Your stop is inside the typical range"
         "risk_too_high" => isDe ? "Schon die kleinste Menge riskiert mehr als {0} %" : "Even the smallest size risks more than {0} %"
-        "too_expensive" => isDe ? "Position kostet mehr als dein Konto" : "Position costs more than your account"
-        "affordable" => isDe ? "Leistbar: höchstens {0} {1}" : "Affordable: at most {0} {1}"
+        "too_expensive" => isDe ? "Schon die kleinste Menge kostet mehr als dein Konto" : "Even the smallest size costs more than your account"
         "too_small" => isDe ? "Konto zu klein für {1} bei {0} % Risiko" : "Account too small for {1} at {0} % risk"
         "wrong_side_long" => isDe ? "Der Stopp muss unter deinem Einstieg liegen" : "Stop must be below your entry"
         "wrong_side_short" => isDe ? "Der Stopp muss über deinem Einstieg liegen" : "Stop must be above your entry"
@@ -196,10 +205,12 @@ tx(string k) =>
         "no_fx" => isDe ? "Kein Wechselkurs von {1} in {2}" : "No exchange rate from {1} to {2}"
         "aud_title" => isDe ? "Prüfung auf diesem Symbol, letzte {0} Handelstage" : "Check on this symbol, last {0} trading days"
         "aud_got" => isDe ? "gemessen" : "measured"
-        "aud_head" => isDe ? "Ziel (normaler Bereich)" : "target (normal range)"
-        "aud_1" => isDe ? "Schlusskurs 5 Tage später in der normalen Bewegung" : "Close 5 days later inside the normal range"
-        "aud_2" => isDe ? "Schlusskurs 5 Tage später in der grossen Bewegung" : "Close 5 days later inside the wide range"
-        "aud_t" => isDe ? "Untere Grenze der normalen Bewegung innert 5 Tagen erreicht" : "Lower edge of the normal range reached within 5 days"
+        "aud_head" => isDe ? "erwartet (übliche Streuung)" : "expected (usual spread)"
+        "aud_ok" => isDe ? "wie erwartet" : "as expected"
+        "aud_off" => isDe ? "ungewöhnlich" : "unusual"
+        "aud_1" => isDe ? "Schlusskurs 5 Tage später im üblichen Bereich" : "Close 5 days later inside the typical range"
+        "aud_2" => isDe ? "Schlusskurs 5 Tage später im weiten Bereich" : "Close 5 days later inside the wide range"
+        "aud_t" => isDe ? "Untere Grenze des üblichen Bereichs innert 5 Tagen erreicht" : "Lower edge of the typical range reached within 5 days"
         "aud_want" => isDe ? "etwa {0} % ({1} bis {2} %)" : "about {0} % ({1} to {2} %)"
         "aud_n" => isDe ? "Geprüfte 5-Tage-Fenster" : "5-day windows checked"
         "aud_full" => isDe ? "vollständig" : "complete"
@@ -426,9 +437,33 @@ audRow(int r, string name, float got, string want, color col, string tip) =>
 audWant(float target, float lo, float hi) => str.format(tx("aud_want"), str.tostring(100 * target, "0.#"), str.tostring(100 * lo, "0.0"), str.tostring(100 * hi, "0.0"))
 // Values are grey while fewer than AUDIT_N windows exist; they are never hidden or coloured by how good they are.
 // The Simple view says the same in plain words, with the target and the normal range of each share.
+// The plain Simple view's row: the measured share with a verdict in words (inside or outside the usual spread on one
+// stock; none while the sample is small), never a colour
+audLean(int r, string name, float got, float target, float lo, float hi, bool small, string tip) =>
+    col = small ? color.gray : color.white
+    audCell(0, r, name, col, tip)
+    audCell(1, r, na(got) ? "n/a" : str.tostring(100 * got, "0.0") + " %" + (small ? "" : ", " + tx(got >= lo and got <= hi ? "aud_ok" : "aud_off")), col, tip)
+    audCell(2, r, audWant(target, lo, hi), color.gray, tip)
 drawAudit() =>
     audTbl.clear(0, 0, 2, 7)
-    if showAudit and isDaily and simple
+    if showAudit and isDaily and lean
+        // Readable at a glance: the two shares that belong to the typical range, each with its verdict. The wide
+        // range, the count of a full sample and the reading rule are in the other two views
+        small = lastAudN < AUDIT_N
+        audCell(0, 0, str.format(tx("aud_title"), str.tostring(AUDIT_N)), color.white, TIP_AUD)
+        audCell(1, 0, tx("aud_got"), color.gray, TIP_AUD)
+        audCell(2, 0, tx("aud_head"), color.gray, TIP_AUD)
+        audLean(1, tx("aud_1"), lastAud1, AUDIT_EXP1, AUD_LO1, AUD_HI1, small, TIP_AUD1)
+        audLean(2, tx("aud_t"), lastAudTouch, TOUCH_LO1, AUD_LOT, AUD_HIT, small, TIP_AUDT)
+        if small
+            audCell(0, 3, tx("aud_n"), color.gray, TIP_AUDN)
+            audCell(1, 3, str.tostring(lastAudN), color.gray, TIP_AUDN)
+            audCell(2, 3, tx("aud_small"), colWarn, TIP_AUDN)
+        if lastAudOld > 0
+            audCell(0, 4, str.format(tx("aud_old"), str.tostring(EXPORT_THROUGH)), color.gray, TIP_AUDO)
+            audCell(1, 4, str.tostring(lastAudOld), color.gray, TIP_AUDO)
+            audCell(2, 4, "", color.gray, TIP_AUDO)
+    else if showAudit and isDaily and simple
         small = lastAudN < AUDIT_N
         col = small ? color.gray : color.white
         audCell(0, 0, str.format(tx("aud_title"), str.tostring(AUDIT_N)), color.white, TIP_AUD)
@@ -466,40 +501,27 @@ drawAudit() =>
     if showAudit and isDaily
         audTbl.cell(0, 7, " ", text_size = size.normal)
 
-// ---------------------------------------------------------------- risk levels and position sizer
-// Entry = this confirmed close. Long: stop at the lower ±1σ level, targets at the upper ±1σ and ±2σ levels; Short mirrored.
+// ---------------------------------------------------------------- position sizer
+// The script draws no stop and no target of its own: the edges of the ±1σ range are named as what they are ("Range
+// low", "Range high"), and the trade levels are the user's (external review, 2026-12-06). With no stop typed the
+// size is worked out for a stop at the ±1σ edge on the direction's side.
 isLong = direction == "Long"
-// The stop is the ±1σ level rounded to the tick, the price the label and table show and an order can carry, so the
-// size is computed from the stop the user enters (kept unrounded only if rounding would put it on the entry)
-stopRaw = isLong ? b1Lo : b1Hi
-stopLvl = math.round_to_mintick(stopRaw) == close ? stopRaw : math.round_to_mintick(stopRaw)
-tgt1 = isLong ? b1Hi : b1Lo
-tgt2 = isLong ? b2Hi : b2Lo
-riskPerUnit = math.abs(close - stopLvl)
-rr1 = math.abs(tgt1 - close) / riskPerUnit
-rr2 = math.abs(tgt2 - close) / riskPerUnit
-// Measured shares of 5-day windows in which the level was touched (walk-forward, TOUCH_FIRST to TOUCH_LAST)
-stopTouch = isLong ? TOUCH_LO1 : TOUCH_HI1
-t1Touch = isLong ? TOUCH_HI1 : TOUCH_LO1
-t2Touch = isLong ? TOUCH_HI2 : TOUCH_LO2
 // Account currency -> the symbol's currency; 1 when they are the same, na when no rate exists (no size is shown)
 fxRaw = request.currency_rate(accCcy, syminfo.currency, ignore_invalid_currency = true)
 fx = accCcy == syminfo.currency ? 1.0 : fxRaw   // na (unknown currency code, no rate): no size is shown
 // One unit loses perUnit * point value at the stop (point value is 1 for stocks, funds and crypto), so this size
-// loses exactly the entered risk there. The volatility size multiplier is shown as information only and is not in
-// the size. The pre-trade check sizes your stop with the same function.
+// loses exactly the entered risk there. It is then rounded down to the tradable step and capped at what the account
+// can pay for (sizeQty in the pre-trade check block). The volatility size multiplier is shown as information only
+// and is not in the size.
 sizeOf(float perUnit, float rate) => account * riskPct / 100 * rate / (perUnit * syminfo.pointvalue)
-units = sizeOf(riskPerUnit, fx)
-posValue = units * close * syminfo.pointvalue
-// Loss at the stop in the account currency for the fractional units above: account * riskPct / 100 by construction.
-// The row restates the entered risk as money; whole units (shares, contracts) lose a little less or more.
-lossAtStop = units * riskPerUnit * syminfo.pointvalue / fx
 
 // Earnings: request.earnings() gives reported figures only (past reports), so the next date comes from
 // earnings.future_time, the expected time of the next report (na if the data vendor has none)
 nextEarn = earnings.future_time
 EARN_MS = 8 * 86400000   // 8 calendar days after the bar's open: the next 5 trading days even across one holiday (may flag a 6th session)
 earnSoon = isDaily and barstate.isconfirmed and not na(nextEarn) and nextEarn >= time and nextEarn <= time + EARN_MS
+// An info note, never part of the check's verdict. A single stock without a date says so in grey; funds and crypto report nothing
+earnUnknown = syminfo.type == "stock" and na(nextEarn)
 
 // ---------------------------------------------------------------- watchlist (one request per symbol, at most 20)
 // The 14 own inputs are summed inside the request; the 6 SPY/VIX inputs are added on the chart (the same US calendar
@@ -573,13 +595,13 @@ inSample = year <= EXPORT_THROUGH
 // price axis and in the Data Window
 p1Hi = plot(showB1 ? b1Hi[H] : na, "±1σ upper (from 5 bars ago)", inSample ? color.new(color.teal, 65) : colB1, 1, display = display.all - display.status_line)
 p1Lo = plot(showB1 ? b1Lo[H] : na, "±1σ lower (from 5 bars ago)", inSample ? color.new(color.teal, 65) : colB1, 1, display = display.all - display.status_line)
-plot(showB2 ? b2Hi[H] : na, "±2σ upper (from 5 bars ago)", inSample ? color.new(color.purple, 65) : colB2, 1, display = display.all - display.status_line)
-plot(showB2 ? b2Lo[H] : na, "±2σ lower (from 5 bars ago)", inSample ? color.new(color.purple, 65) : colB2, 1, display = display.all - display.status_line)
+plot(b2On ? b2Hi[H] : na, "±2σ upper (from 5 bars ago)", inSample ? color.new(color.purple, 65) : colB2, 1, display = display.all - display.status_line)
+plot(b2On ? b2Lo[H] : na, "±2σ lower (from 5 bars ago)", inSample ? color.new(color.purple, 65) : colB2, 1, display = display.all - display.status_line)
 fill(p1Hi, p1Lo, color.new(color.teal, 92), "±1σ fill")
 
 regimeColor = pct >= EDGE_EXTREME ? color.new(color.red, 82) : pct >= EDGE_HIGH ? color.new(color.orange, 85) : pct >= EDGE_LOW ? color.new(color.gray, 94) : not na(pct) ? color.new(color.blue, 85) : na
-// An untested market shows no status colour (decided 2026-12-06); its regime is still named in the table
-bgcolor(bgOn and supportedMkt ? regimeColor : na, title = "Regime")
+// A symbol that is not validated shows no status colour (decided 2026-12-06); its regime is still named in the table
+bgcolor(bgOn and validatedMkt ? regimeColor : na, title = "Regime")
 
 // Data Window only: the model's numbers, unshifted, under the names of the reference calculation
 // The inputs too only on the bars that get a forecast (confirmed bars of a standard 1D chart).
@@ -616,14 +638,6 @@ plot(dw(pk5), "pk_5", display = display.data_window)
 plot(dw(pk20), "pk_20", display = display.data_window)
 plot(dw(gk5), "gk_5", display = display.data_window)
 plot(dw(gk20), "gk_20", display = display.data_window)
-plot(lvlOn ? stopLvl : na, "stop", display = display.data_window)
-plot(lvlOn ? tgt1 : na, "target_1", display = display.data_window)
-plot(lvlOn ? tgt2 : na, "target_2", display = display.data_window)
-plot(lvlOn ? rr1 : na, "rr_1", display = display.data_window)
-plot(lvlOn ? rr2 : na, "rr_2", display = display.data_window)
-plot(sizerOn ? units : na, "units", display = display.data_window)
-plot(sizerOn ? posValue : na, "position_value", display = display.data_window)
-plot(sizerOn ? lossAtStop : na, "loss_at_stop", display = display.data_window)
 plot(isDaily and barstate.isconfirmed ? audN : na, "audit_n", display = display.data_window)
 plot(isDaily and barstate.isconfirmed ? audCover1 : na, "audit_cover_1s", display = display.data_window)
 plot(isDaily and barstate.isconfirmed ? audCover2 : na, "audit_cover_2s", display = display.data_window)
@@ -644,14 +658,6 @@ var float l1Lo = na
 var float l1Hi = na
 var float l2Lo = na
 var float l2Hi = na
-var float lastStop = na
-var float lastT1 = na
-var float lastT2 = na
-var float lastRr1 = na
-var float lastRr2 = na
-var float lastUnits = na
-var float lastPosVal = na
-var float lastLoss = na
 if not na(predLog)
     lastBar := bar_index
     lastTime := time
@@ -666,32 +672,30 @@ if not na(predLog)
     l1Hi := b1Hi
     l2Lo := b2Lo
     l2Hi := b2Hi
-    lastStop := stopLvl
-    lastT1 := tgt1
-    lastT2 := tgt2
-    lastRr1 := rr1
-    lastRr2 := rr2
-    lastUnits := units
-    lastPosVal := posValue
-    lastLoss := lossAtStop
 var bool lastEarnSoon = false
 if isDaily and barstate.isconfirmed
     lastEarnSoon := earnSoon
+earnText = simple ? tx(lastEarnSoon ? "earn_note" : earnUnknown ? "earn_unknown" : "earn_none") : lastEarnSoon ? "Earnings fall inside this 5-day window (" + str.format_time(int(nextEarn), "MMM d", syminfo.timezone) + "). The range may be too narrow." : earnUnknown ? "Earnings date unknown" : "none in this window"
+earnTip = lastEarnSoon ? (simple ? fmtDay(int(nextEarn)) : str.format_time(int(nextEarn), "yyyy-MM-dd", syminfo.timezone)) : ""
+earnCol = lastEarnSoon or not earnUnknown ? color.white : color.gray
 
 // ---------------------------------------------------------------- pre-trade check (held back, see CHECK_ON)
-// Rates how a trade is set up (where the stop is, whether the size fits the risk), never its direction or its chance.
-// Uses the ±1σ band and the close of the last confirmed bar, so the bar still trading changes nothing. Not rated
-// until a stop is typed. Rules 0 to 5, first match wins, then an earnings cap
-// (added after the test, it only turns green into yellow).
+// Judges four things and nothing else (external review, 2026-12-06): the forecast is current, the symbol is directly
+// validated, a tradable size fits the account, and the stop is not inside the typical range. Never the direction of a
+// trade or its chance. Uses the ±1σ band and the close of the last confirmed bar, so the bar still trading changes
+// nothing. The size lines of this block serve every view, with or without a typed stop.
 // The same rules exist as a Python twin for testing.
-const float FLOAT_TOL = 1e-9   // float noise only: a size or cost that fits exactly on paper must not turn red
-// Forecast and exchange rate of the last confirmed daily bar: a bar without a forecast makes the check grey, and the
-// rate of the bar still trading never moves the size
+const float FLOAT_TOL = 1e-9   // float noise only: a size or cost that fits exactly on paper must not be turned away
+// Forecast and exchange rate of the last confirmed daily bar; the rate of the bar still trading never moves the size
 var bool chkFcOk = false
 var float chkFx = na
 if isDaily and barstate.isconfirmed
     chkFcOk := not na(predLog)
     chkFx := chkFcOk ? fx : chkFx
+// Stale: a newer daily bar closed without a forecast (an input was missing that day), so the ranges on screen belong
+// to an older close. Every view says so and shows no size until a new forecast exists.
+fcStale = isDaily and not chkFcOk and not na(lastClose)
+isCrypto = syminfo.type == "crypto"
 userStop = stopIn > 0
 chkEntry = entryIn > 0 ? entryIn : lastClose
 // The band edge on the stop's side, rounded to the tick: the very number the chart and the texts show
@@ -699,34 +703,42 @@ chkEdge = math.round_to_mintick(isLong ? l1Lo : l1Hi)
 chkStep = syminfo.mincontract > 0 ? syminfo.mincontract : na
 // Down to the smallest tradable step (1 share for stocks): the loss at the stop never exceeds risk %; no step known: no rounding
 roundDown(float u) => na(chkStep) ? u : math.floor(u / chkStep + FLOAT_TOL) * chkStep
-// Rule 3's cost test, and the most the account can pay for at the entry (down to the step)
-costsTooMuch(float q, float entry) => q * entry * syminfo.pointvalue / chkFx > account * (1 + FLOAT_TOL)
+// One size for every path, a typed stop or the band edge: what the risk allows, and never more than the account can
+// pay for at the entry (no leverage is implied). Both are rounded down to the step.
+riskQty(float entry, float stop) => roundDown(sizeOf(math.abs(entry - stop), chkFx))
 affordQty(float entry) => roundDown(account * chkFx / (entry * syminfo.pointvalue))
-wrongSide = isLong ? stopIn >= chkEntry : stopIn <= chkEntry
-chkQty = wrongSide ? na : roundDown(sizeOf(math.abs(chkEntry - stopIn), chkFx))
-chkWhy = not isDaily ? "not_daily" : not userStop ? "no_stop" : not chkFcOk ? "no_forecast" : na(chkFx) ? "no_fx" : wrongSide ? (isLong ? "wrong_side_long" : "wrong_side_short") : not (chkQty > 0) ? "risk_too_high" : costsTooMuch(chkQty, chkEntry) ? "too_expensive" : (isLong ? stopIn > chkEdge : stopIn < chkEdge) ? "inside_band" : lastEarnSoon ? "earnings" : "outside_band"
+sizeQty(float entry, float stop) => math.min(riskQty(entry, stop), affordQty(entry))
+// With no stop typed the size is worked out for a stop at the band edge; the entry is the planned one, else the last close
+useEntry = chkEntry
+useStop = userStop ? stopIn : chkEdge
+// A stop on the entry is on the wrong side too (no distance, no size). Also the band edge, when a planned entry lies
+// beyond it or the edge rounds onto the close
+wrongSide = isLong ? useStop >= useEntry : useStop <= useEntry
+useQty = wrongSide or fcStale ? na : sizeQty(useEntry, useStop)
+sizeLimited = affordQty(useEntry) < riskQty(useEntry, useStop)
+usePosVal = useQty * useEntry * syminfo.pointvalue
+// The loss at the stop of the size shown, in the account currency: below the entered risk after rounding down or the account's cap
+useLoss = useQty * math.abs(useEntry - useStop) * syminfo.pointvalue / chkFx
+stopInside = userStop and not wrongSide and (isLong ? stopIn > chkEdge : stopIn < chkEdge)   // on the edge: not inside
+chkWhy = not isDaily ? "not_daily" : fcStale ? "stale" : not chkFcOk ? "no_forecast" : not validatedMkt ? (isCrypto ? "not_validated_crypto" : "not_validated") : not userStop ? "no_stop" : na(chkFx) ? "no_fx" : wrongSide ? (isLong ? "wrong_side_long" : "wrong_side_short") : not (riskQty(useEntry, useStop) > 0) ? "risk_too_high" : not (useQty > 0) ? "too_expensive" : stopInside ? "inside_band" : "outside_band"
+// Red only when no tradable size fits, yellow only for a stop inside the typical range; whatever cannot be judged is grey
 chkLight = switch chkWhy
     "outside_band" => "green"
     "inside_band" => "yellow"
-    "earnings" => "yellow"
-    "no_stop" => "grey"
-    "no_forecast" => "grey"
-    "no_fx" => "grey"
-    "not_daily" => "grey"
-    => "red"
+    "risk_too_high" => "red"
+    "too_expensive" => "red"
+    => "grey"
 // The day 5 trading days after the last close, counted Monday to Friday (crypto: every day). Pine knows no exchange
 // holidays, so in a holiday week the date is one trading day early (the row's tooltip says so).
-endTime = lastTime + (syminfo.type == "crypto" ? 5 : 7) * 86400000
-edgeText() => str.format(tx(isLong ? "at_or_below" : "at_or_above"), fmtPx(chkEdge))
-unitWord(float q) => syminfo.type == "crypto" ? syminfo.basecurrency : tx("unit_" + (syminfo.type == "stock" or syminfo.type == "fund" ? syminfo.type : "other") + (q == 1 ? "_1" : ""))
-// q is a size rounded down to the step. It never reads "at most 0" and never names a size the account cannot pay
-// for: then it says what fits (nothing when not even one step does)
-sizeText(float q, float entry) =>
-    afford = affordQty(entry)
+endTime = lastTime + (isCrypto ? 5 : 7) * 86400000
+unitWord(float q) => isCrypto ? syminfo.basecurrency : tx("unit_" + (syminfo.type == "stock" or syminfo.type == "fund" ? syminfo.type : "other") + (q == 1 ? "_1" : ""))
+// The size line of every view: the quantity, what it costs and what it loses at the stop. It never reads "at most 0"
+// and never names a size the account cannot pay for; a size cut by the account says so in plain words
+sizeText() =>
     step = nz(chkStep, 1)
-    na(fx) ? str.format(tx("no_fx"), "", accCcy, syminfo.currency) : na(q) ? "–" : q <= 0 ? str.format(tx("too_small"), fmtNum(riskPct, "#.##"), fmtNum(step, "#,###.########") + " " + unitWord(step)) : costsTooMuch(q, entry) ? (afford > 0 ? str.format(tx("affordable"), fmtNum(afford, "#,###.########"), unitWord(afford)) : tx("too_expensive")) : str.format(tx("at_most_worth"), fmtNum(q, "#,###.########"), unitWord(q), fmtNum(q * entry * syminfo.pointvalue, "#,##0.00"), syminfo.currency)
+    fcStale ? tx("stale_size") : na(lastClose) ? "–" : na(chkFx) ? str.format(tx("no_fx"), "", accCcy, syminfo.currency) : na(useQty) ? tx(isLong ? "wrong_side_long" : "wrong_side_short") : not (riskQty(useEntry, useStop) > 0) ? str.format(tx("too_small"), fmtNum(riskPct, "#.##"), fmtNum(step, "#,###.########") + " " + unitWord(step)) : not (useQty > 0) ? tx("too_expensive") : str.format(tx("at_most_worth"), fmtNum(useQty, "#,###.########"), unitWord(useQty), fmtNum(usePosVal, "#,##0.00"), syminfo.currency, fmtNum(useLoss, "#,##0.00"), accCcy) + (sizeLimited ? "\n" + tx("limited") : "")
 // One column: the light as a word on its colour (the colour is never the only cue), the reason, one detail. Top centre
-// by default: at the top right it covered the newest candles and hid the stop and target labels at the chart's right
+// by default: at the top right it covered the newest candles and hid the labels at the chart's right
 // edge. Panel position moves it to the corner that covers least on the user's own chart
 chkPos = switch panelPos
     "Top right / Oben rechts" => position.top_right
@@ -764,34 +776,23 @@ drawCheck() =>
         // Row 0 stays empty and see-through, two lines high: the panel starts below the legend's OHLC line
         chkTbl.cell(0, 0, " \n ", text_size = size.normal)
         chkTbl.cell(0, 1, tx("light_" + chkLight), bgcolor = bg, text_color = chkLight == "yellow" ? color.black : color.white, text_size = size.normal)
-        earnDay = na(nextEarn) ? "" : fmtDay(int(nextEarn))
-        chkTbl.cell(0, 2, wrapText(str.format(tx(chkWhy), fmtNum(riskPct, "#.##"), accCcy, syminfo.currency, earnDay), 40), bgcolor = color.new(color.black, 15), text_color = color.white, text_size = size.normal, text_halign = text.align_left)
-        // Green, or yellow only because of earnings: the size; red because of the cost: what the account can pay for
-        detail = chkLight == "green" or chkWhy == "earnings" ? tx("size") + ": " + sizeText(chkQty, chkEntry) : chkWhy == "too_expensive" and affordQty(chkEntry) > 0 ? sizeText(chkQty, chkEntry) : chkLight == "yellow" or (chkWhy == "no_stop" and chkFcOk) ? tx("stop_out") + ": " + edgeText() : ""
-        int r = 3
+        chkTbl.cell(0, 2, wrapText(str.format(tx(chkWhy), fmtNum(riskPct, "#.##"), accCcy, syminfo.currency, na(lastTime) ? "" : fmtDay(lastTime)), 40), bgcolor = color.new(color.black, 15), text_color = color.white, text_size = size.normal, text_halign = text.align_left)
+        // Green or yellow: the size; no stop typed yet: the edge a stop is compared with
+        detail = chkLight == "green" or chkLight == "yellow" ? tx("size") + ": " + sizeText() : chkWhy == "no_stop" ? tx("edge") + ": " + fmtPx(chkEdge) : ""
         if detail != ""
-            chkTbl.cell(0, r, wrapText(detail, 52), bgcolor = color.new(color.black, 15), text_color = color.white, text_size = size.small, text_halign = text.align_left)
-            r += 1
-        // A single stock without an earnings date: the earnings cap could not be checked
-        if simple and syminfo.type == "stock" and na(nextEarn) and (chkLight == "green" or chkLight == "yellow")
-            chkTbl.cell(0, r, tx("earn_unknown"), bgcolor = color.new(color.black, 15), text_color = color.white, text_size = size.small, text_halign = text.align_left)
+            chkTbl.cell(0, 3, wrapText(detail, 52), bgcolor = color.new(color.black, 15), text_color = color.white, text_size = size.small, text_halign = text.align_left)
 
-// ---------------------------------------------------------------- your stop in the sizer rows, the stop line and the R/R
-// Once a stop is typed they use it and the planned entry; with both inputs at 0 they are the band stop's numbers, unchanged
-useEntry = userStop ? chkEntry : lastClose
-useStop = userStop ? stopIn : lastStop
-useUnits = userStop ? (wrongSide ? na : sizeOf(math.abs(chkEntry - stopIn), chkFx)) : lastUnits
-usePosVal = userStop ? useUnits * useEntry * syminfo.pointvalue : lastPosVal
-useLoss = userStop ? useUnits * math.abs(useEntry - useStop) * syminfo.pointvalue / chkFx : lastLoss
-useRr1 = userStop ? (wrongSide ? na : (isLong ? lastT1 - useEntry : useEntry - lastT1) / math.abs(useEntry - useStop)) : lastRr1
-useRr2 = userStop ? (wrongSide ? na : (isLong ? lastT2 - useEntry : useEntry - lastT2) / math.abs(useEntry - useStop)) : lastRr2
-rrText(float x) => na(x) ? "n/a" : str.tostring(x, "#.##")
+// ---------------------------------------------------------------- size in the Data Window, lines and labels
+plot(sizerOn ? useQty : na, "units", display = display.data_window)
+plot(sizerOn ? usePosVal : na, "position_value", display = display.data_window)
+plot(sizerOn ? useLoss : na, "loss_at_stop", display = display.data_window)
 
 var array<line> lines = array.new_line()
 var array<label> labels = array.new_label()
 fmtPct(float share) => str.tostring(100 * share, "#.#") + " %"
 testedText = " of tested 5-day windows, " + str.tostring(TOUCH_FIRST) + "-" + str.tostring(TOUCH_LAST)
-// A level's label: one short word ("Stop", "T1", "T2") in the chart's right margin, one bar right of the newest candle,
+const string TIP_RANGE = "Where the close 5 bars after the forecast bar usually lands: the ±1σ range is sized to hold about 68 % of those closes, the ±2σ range about 95 %. Not how far the price can move within the 5 bars: a daily high or low reaches an edge more often than the close ends outside it."
+// A level's label: one or two short words in the chart's right margin, one bar right of the newest candle,
 // the box on the far side of the level from the price. During a session the newest candle is the live one, past the
 // last confirmed bar: anchored at lastBar + 1 the label sat on it. Never past the end of its line (lastBar + H), so a
 // stale forecast keeps its labels on its lines. Longer labels on the left covered the newest candles, and "Dein Stopp
@@ -806,38 +807,43 @@ if barstate.islast
         lb.delete()
     labels.clear()
     if isDaily and not na(lastBar)
-        // Stop and targets first, wide and translucent; the dashed projection is drawn after them and stays visible on top
-        // (the stop and target 1 sit on the ±1σ levels, target 2 on a ±2σ level). The Simple view draws no targets and no
-        // R/R, and a stop line only for a typed stop.
-        if lvlOn
-            if userStop or not simple
-                lines.push(line.new(lastBar, useStop, lastBar + H, useStop, color = color.new(color.red, 55), width = 6))
-                // a touch rate only for the ±1σ stop: the tested rates belong to that level, never to a typed stop
-                stopTip = userStop ? (simple ? tx("your_stop") : "Your stop") + " " + fmtPx(useStop) : "Stop " + fmtPx(useStop) + ": touched in " + fmtPct(stopTouch) + testedText
-                labels.push(lvlLabel(useStop, lastClose, simple ? tx("stop_word") : "Stop", color.red, stopTip))
-            if not simple
-                colTgt = supportedMkt ? color.green : color.gray   // no green on an untested market
-                lines.push(line.new(lastBar, lastT1, lastBar + H, lastT1, color = color.new(colTgt, 55), width = 6))
-                lines.push(line.new(lastBar, lastT2, lastBar + H, lastT2, color = color.new(colTgt, 70), width = 6))
-                labels.push(lvlLabel(lastT1, lastClose, "T1", colTgt, "Target 1 " + str.tostring(lastT1, format.mintick) + " (R/R " + rrText(useRr1) + "): touched in " + fmtPct(t1Touch) + testedText))
-                labels.push(lvlLabel(lastT2, lastClose, "T2", colTgt, "Target 2 " + str.tostring(lastT2, format.mintick) + " (R/R " + rrText(useRr2) + "): touched in " + fmtPct(t2Touch) + testedText))
+        // The user's own stop first, wide and translucent; the dashed projection is drawn after it and stays visible on
+        // top. No touch rate and no chance of any kind for it: the tested rates belong to the range edges
+        if lvlOn and userStop
+            lines.push(line.new(lastBar, stopIn, lastBar + H, stopIn, color = color.new(color.red, 55), width = 6))
+            stopTip = (simple ? tx("your_stop") : "Your stop") + " " + fmtPx(stopIn) + (stopInside ? "\n" + (simple ? tx("inside_band") : "Your stop is inside the typical range") : "")
+            labels.push(lvlLabel(stopIn, lastClose, simple ? tx("stop_word") : "Stop", color.red, stopTip))
+        // A stale forecast is drawn grey: its ranges belong to an older close. The plain Simple view draws the typical range only
+        colP1 = fcStale ? color.gray : colB1
+        colP2 = fcStale ? color.gray : colB2
+        if showProj and not lean
+            lines.push(line.new(lastBar, l2Hi, lastBar + H, l2Hi, color = colP2, style = line.style_dashed))
+            lines.push(line.new(lastBar, l2Lo, lastBar + H, l2Lo, color = colP2, style = line.style_dashed))
         if showProj
-            lines.push(line.new(lastBar, l2Hi, lastBar + H, l2Hi, color = colB2, style = line.style_dashed))
-            lines.push(line.new(lastBar, l1Hi, lastBar + H, l1Hi, color = colB1, style = line.style_dashed))
-            lines.push(line.new(lastBar, l1Lo, lastBar + H, l1Lo, color = colB1, style = line.style_dashed))
-            lines.push(line.new(lastBar, l2Lo, lastBar + H, l2Lo, color = colB2, style = line.style_dashed))
+            lines.push(line.new(lastBar, l1Hi, lastBar + H, l1Hi, color = colP1, style = line.style_dashed))
+            lines.push(line.new(lastBar, l1Lo, lastBar + H, l1Lo, color = colP1, style = line.style_dashed))
+        // The edges of the ±1σ range under neutral names, never as a stop or a target (Standard view; the Simple views
+        // give the range in the table). The rates are measured shares of windows in which the edge was reached
+        if lvlOn and not simple
+            edgeTip = ": edge of the ±1σ range of the close 5 bars after the forecast bar. Not a stop and not a target. A daily "
+            labels.push(lvlLabel(l1Hi, lastClose, "Range high", colP1, "Range high " + fmtPx(l1Hi) + edgeTip + "high reached the upper edge in " + fmtPct(TOUCH_HI1) + testedText + ", more often than the close ended above it."))
+            labels.push(lvlLabel(l1Lo, lastClose, "Range low", colP1, "Range low " + fmtPx(l1Lo) + edgeTip + "low reached the lower edge in " + fmtPct(TOUCH_LO1) + testedText + ", more often than the close ended below it."))
+        // The forecast's date at a glance: under the lowest projected line, the box ending at the last confirmed bar so
+        // it cannot reach the price axis. When a newer bar closed without a forecast it says so
+        fcDay = simple ? fmtDay(lastTime) : str.format_time(lastTime, "yyyy-MM-dd", syminfo.timezone)
+        fcText = simple ? str.format(tx(fcStale ? "fc_stale" : "fc_date"), fcDay) : (fcStale ? "OUT OF DATE: forecast from the close of " + fcDay + "\nThe newest closed bar has none" : "Forecast from the close of " + fcDay)
+        labels.push(label.new(lastBar, lean ? l1Lo : l2Lo, fcText, style = label.style_label_upper_right, color = color.new(fcStale ? colWarn : color.gray, 20), textcolor = fcStale ? color.black : color.white, size = size.small, textalign = text.align_left))
         // The short Standard regime label stays centred over the bar; the long Simple one (corner table off) and the
-        // earnings label end at the last confirmed bar (box to its left), like the level labels, so they cannot reach
+        // earnings label end at the last confirmed bar (box to its left), like the date label, so they cannot reach
         // the price axis
         if regLbOn
             labels.push(label.new(lastBar, lastClose, simple ? swingsHead(lastRegN) + ":\n" + tx("reg_" + lastRegime) : "Regime: " + lastRegime, yloc = yloc.abovebar, style = simple ? label.style_label_lower_right : label.style_label_down, color = color.new(color.gray, 20), textcolor = color.white, size = size.small, textalign = text.align_left))
-        // Simple view with the corner table: its earnings row (and the check panel) already say it, and the label covered
-        // candles after a drop
-        if earnOn and lastEarnSoon and not (simple and tblOn)
-            labels.push(label.new(lastBar, lastClose, simple ? str.format(tx("earn_label"), fmtDay(int(nextEarn))) : "Earnings expected " + str.format_time(int(nextEarn), "yyyy-MM-dd", syminfo.timezone) + "\nnot priced into the bands", yloc = yloc.belowbar, style = label.style_label_upper_right, color = color.new(colWarn, 10), textcolor = color.black, size = size.small, textalign = text.align_left, tooltip = simple ? str.format(tx("earn_label"), fmtDay(int(nextEarn))) : "Earnings are expected inside the next 5 trading days: the bands do not price the report in"))
+        // Simple view with the corner table: its earnings row already says it, and the label covered candles after a drop
+        if earnOn and (lastEarnSoon or earnUnknown) and not (simple and tblOn)
+            labels.push(label.new(lastBar, lastClose, wrapText(earnText, 40), yloc = yloc.belowbar, style = label.style_label_upper_right, color = color.new(color.gray, lastEarnSoon ? 20 : 70), textcolor = earnCol, size = size.small, textalign = text.align_left, tooltip = earnTip))
 
 // ---------------------------------------------------------------- tables
-// Left middle (clear of the legend and the logo): the right side holds the projection, the stop and target lines and their labels (the table hid them
+// Left middle (clear of the legend and the logo): the right side holds the projection, the stop line and the labels (the table hid them
 // at the top right on a laptop-sized window)
 var table tbl = table.new(position.middle_left, 2, 17, bgcolor = color.new(color.black, 15), border_width = 1)
 // Bottom right, or top right when the check panel takes the bottom right: a position shows one table only, the one
@@ -858,42 +864,59 @@ if barstate.islast
         fmt = "#.##"
         int r = 0
         if tblOn and simple
-            r := tbl.row(r, tx("last_close"), na(lastBar) ? tx("no_forecast_yet") : fmtPx(lastClose) + " (" + fmtDay(lastTime) + ")")
+            // First row, larger: which close the forecast belongs to, or that it is out of date
+            if na(lastBar)
+                r := tbl.row(r, tx("no_forecast_yet"), "")
+            else
+                tbl.cell(0, r, str.format(tx(fcStale ? "fc_stale" : "fc_date"), fmtDay(lastTime)), text_color = fcStale ? colWarn : color.white, text_halign = text.align_left, text_size = size.normal)
+                tbl.cell(1, r, fmtPx(lastClose), text_color = color.white, text_size = size.normal)
+                r += 1
             r := tbl.row(r, str.format(tx("range1"), fmtDay(endTime)), str.format(tx("from_to"), fmtPx(l1Lo), fmtPx(l1Hi)), tx("range_tip"))
-            r := tbl.row(r, str.format(tx("range2"), fmtDay(endTime)), str.format(tx("from_to"), fmtPx(l2Lo), fmtPx(l2Hi)), tx("range_tip"))
+            if not lean
+                r := tbl.row(r, str.format(tx("range2"), fmtDay(endTime)), str.format(tx("from_to"), fmtPx(l2Lo), fmtPx(l2Hi)), tx("range_tip"))
             r := tbl.row(r, swingsHead(lastRegN), tx("reg_" + lastRegime))
-            if lvlOn
-                r := tbl.row(r, userStop ? tx("your_stop") : tx("stop_out"), userStop ? fmtPx(stopIn) : edgeText())
+            if lvlOn and userStop
+                r := tbl.row(r, tx("your_stop"), fmtPx(stopIn) + (stopInside ? "\n" + tx("inside_band") : ""))
             if sizerOn
-                r := tbl.row(r, str.format(tx("size_with"), fmtNum(account, "#,###.##"), accCcy, fmtNum(riskPct, fmt)), sizeText(roundDown(useUnits), useEntry))
+                r := tbl.row(r, str.format(tx("size_with"), fmtNum(account, "#,###.##"), accCcy, fmtNum(riskPct, fmt)) + (userStop or na(lastBar) ? "" : "\n" + str.format(tx("size_edge"), fmtPx(chkEdge))), sizeText())
             if earnOn
-                r := tbl.row(r, tx("earn_row"), lastEarnSoon ? str.format(tx("earn_yes"), fmtDay(int(nextEarn))) : tx("earn_none"))
+                tbl.cell(0, r, tx("earn_row"), text_color = color.white, text_halign = text.align_left, text_size = size.small, tooltip = earnTip)
+                tbl.cell(1, r, wrapText(earnText, 40), text_color = earnCol, text_size = size.small, tooltip = earnTip)
+                r += 1
         else if tblOn
-            r := tbl.row(r, "Linear vol model", na(lastTime) ? "no forecast" : "as of " + str.format_time(lastTime, "yyyy-MM-dd", syminfo.timezone))
+            tbl.cell(0, r, fcStale ? "OUT OF DATE: forecast from the close of" : "Forecast from the close of", text_color = fcStale ? colWarn : color.white, text_halign = text.align_left, text_size = size.normal)
+            tbl.cell(1, r, na(lastTime) ? "no forecast" : str.format_time(lastTime, "yyyy-MM-dd", syminfo.timezone), text_color = fcStale ? colWarn : color.white, text_size = size.normal)
+            r += 1
             r := tbl.row(r, "Forecast vol (ann.)", str.tostring(100 * lastVol, fmt) + " %")
-            r := tbl.row(r, "Expected 5-day move", "±" + str.tostring(lastMove, fmt) + " %")
-            r := tbl.row(r, "±1σ band", str.tostring(l1Lo, format.mintick) + " to " + str.tostring(l1Hi, format.mintick))
-            r := tbl.row(r, "±2σ band", str.tostring(l2Lo, format.mintick) + " to " + str.tostring(l2Hi, format.mintick))
+            r := tbl.row(r, "Typical 5-day close move", "±" + str.tostring(lastMove, fmt) + " %", TIP_RANGE)
+            r := tbl.row(r, "±1σ range of the close in 5 bars", str.tostring(l1Lo, format.mintick) + " to " + str.tostring(l1Hi, format.mintick), TIP_RANGE)
+            r := tbl.row(r, "±2σ range of the close in 5 bars", str.tostring(l2Lo, format.mintick) + " to " + str.tostring(l2Hi, format.mintick), TIP_RANGE)
             r := tbl.row(r, "Regime", lastRegime + (na(lastPct) ? "" : " (" + str.tostring(lastPct, "#.#") + ")"))
-            if lvlOn
-                r := tbl.row(r, userStop ? "Your stop" : direction + " stop", userStop ? fmtPx(useStop) : str.tostring(lastStop, format.mintick) + " (touched in " + fmtPct(stopTouch) + ")")
+            if lvlOn and userStop
+                r := tbl.row(r, "Your stop", fmtPx(stopIn) + (stopInside ? " (inside the typical range)" : ""))
                 r := tbl.row(r, "Stop distance", str.tostring(100 * math.abs(useEntry - useStop) / useEntry, fmt) + " %")
-                r := tbl.row(r, "R/R target 1 / 2", rrText(useRr1) + " / " + rrText(useRr2))
             if sizerOn
-                // A typed stop: no size that rounds down to 0 or costs more than the account (the units stay unrounded)
-                stdQty = roundDown(useUnits)
-                stdNote = not userStop or na(useUnits) ? "" : stdQty <= 0 ? "Account too small for " + str.tostring(nz(chkStep, 1), "#.########") + " unit at " + str.tostring(riskPct, fmt) + " % risk" : costsTooMuch(stdQty, useEntry) ? (affordQty(useEntry) > 0 ? "Affordable: at most " + str.tostring(affordQty(useEntry), "#.########") : "n/a: costs more than the account") : ""
-                r := tbl.row(r, "Units", stdNote != "" ? stdNote : na(useUnits) ? (na(fx) ? "n/a: no rate " + accCcy + " to " + syminfo.currency : "n/a") : str.tostring(useUnits, "#.######"))
-                r := tbl.row(r, "Position value", stdNote != "" or na(usePosVal) ? "n/a" : str.tostring(usePosVal, fmt) + " " + syminfo.currency)
-                r := tbl.row(r, "Loss at the stop", stdNote != "" or na(useLoss) ? "n/a" : str.tostring(useLoss, fmt) + " " + accCcy + " (" + str.tostring(riskPct, fmt) + " % of account)")
+                // The same size as the Simple view (sizeQty): rounded down to the step and capped at the account
+                noSize = fcStale ? "n/a: forecast out of date" : na(lastBar) ? "n/a" : na(chkFx) ? "n/a: no rate " + accCcy + " to " + syminfo.currency : na(useQty) ? "n/a: the stop is not on the loss side of the entry" : not (riskQty(useEntry, useStop) > 0) ? "Account too small for " + str.tostring(nz(chkStep, 1), "#.########") + " unit at " + str.tostring(riskPct, fmt) + " % risk" : not (useQty > 0) ? "n/a: the smallest size costs more than the account" : ""
+                r := tbl.row(r, userStop ? "Units" : "Units (stop at range " + (isLong ? "low " : "high ") + fmtPx(chkEdge) + ")", noSize != "" ? noSize : str.tostring(useQty, "#.########"))
+                r := tbl.row(r, "Position value", noSize != "" ? "n/a" : str.tostring(usePosVal, fmt) + " " + syminfo.currency)
+                r := tbl.row(r, "Loss at the stop", noSize != "" ? "n/a" : str.tostring(useLoss, fmt) + " " + accCcy + " (" + str.tostring(100 * useLoss / account, fmt) + " % of account; risk set: " + str.tostring(riskPct, fmt) + " %)")
+                if noSize == "" and sizeLimited
+                    r := tbl.row(r, "Size limited by account, not by risk", "")
             r := tbl.row(r, "Vol size multiplier (info only)", str.tostring(lastSize, fmt) + ", not in the size")
             if earnOn
-                r := tbl.row(r, "Earnings in next 5 days", lastEarnSoon ? "YES: not in the bands" : "none known")
-        if not supportedMkt
-            tbl.cell(0, r, simple ? tx("not_tested") : "Not validated for this market (" + syminfo.type + (syminfo.type == "crypto" or syminfo.country == "US" ? "" : ", not US-listed") + "); values still shown.", text_color = color.yellow, text_halign = text.align_left)
+                tbl.cell(0, r, "Earnings in next 5 days", text_color = color.white, text_halign = text.align_left, text_size = size.small, tooltip = earnTip)
+                tbl.cell(1, r, wrapText(earnText, 40), text_color = earnCol, text_size = size.small, tooltip = earnTip)
+                r += 1
+            if validatedMkt
+                r := tbl.row(r, "Validation", "directly validated: daily US " + (syminfo.type == "fund" ? "ETF" : "stock"))
+        // The model calculates here, but the symbol is outside the validated scope: said in every view, table on or off
+        if not validatedMkt
+            tbl.cell(0, r, simple ? wrapText(tx(isCrypto ? "not_validated_crypto" : "not_validated"), 60) : "The model calculates here, but this symbol is not validated\n(" + (isCrypto ? "crypto trades every day: 5 daily bars are not a trading week" : "validated: daily US-listed stocks and SPY, QQQ, IWM") + ").\nValues still shown.", text_color = color.yellow, text_halign = text.align_left)
+            tbl.merge_cells(0, r, 1, r)
             r += 1
         if tblOn
-            tbl.cell(0, r, simple ? tx("footer") : "Model through " + str.tostring(EXPORT_THROUGH) + ", exported " + EXPORT_DATE + "\nBands up to " + str.tostring(EXPORT_THROUGH) + " are in sample (faint)\nRisk tool, no trade signal", text_color = color.gray, text_size = size.tiny, text_halign = text.align_left)
+            tbl.cell(0, r, simple ? tx("footer") : "Model through " + str.tostring(EXPORT_THROUGH) + ", exported " + EXPORT_DATE + "\nBands up to " + str.tostring(EXPORT_THROUGH) + " are in sample (faint)\nRanges are for the close 5 bars ahead, not the path\nRisk tool, no trade signal", text_color = color.gray, text_size = size.tiny, text_halign = text.align_left)
             tbl.merge_cells(0, r, 1, r)
         if wlOn
             wlTbl.cell(0, 0, "Symbol", text_color = color.white)
