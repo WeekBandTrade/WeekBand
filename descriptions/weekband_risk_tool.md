@@ -60,7 +60,7 @@ The figures in this section were measured on Yahoo daily data, 2015–2026, adju
 [*]Read the size, and compare your stop with the typical range shown above it. Then look at the audit table to see how the bands did on this symbol.
 [/list]
 
-Set alerts to "Once Per Bar Close". If you also use the lite version of this script, add only one of the two to a chart: they show the same bands.
+Set alerts to "Once Per Bar Close".
 
 Language: the Simple view can be switched to German. Every German text is the translation of the English text you see with Language set to English, and the input names carry both languages ("Your stop / Dein Stopp").
 
@@ -136,7 +136,7 @@ Die Zahlen in diesem Abschnitt wurden mit Yahoo-Tagesdaten gemessen, 2015–2026
 3. Deinen Stopp eingeben, und den geplanten Einstieg, falls er vom letzten Schlusskurs abweicht.
 4. Die Grösse lesen und deinen Stopp mit dem üblichen Bereich darüber vergleichen. Dann in der Prüftabelle nachsehen, wie die Bänder bei diesem Symbol abgeschnitten haben.
 
-Alarme auf «Einmal pro Balkenschluss» stellen. Wer auch die Lite-Version nutzt, legt nur eines der beiden Skripte auf einen Chart: Sie zeigen dieselben Bänder.
+Alarme auf «Einmal pro Balkenschluss» stellen.
 
 ### Grenzen
 
