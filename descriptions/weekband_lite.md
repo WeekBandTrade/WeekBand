@@ -2,7 +2,7 @@
 
 ## English (TradingView)
 
-The text as published on TradingView, in TradingView's markup.
+The text in TradingView's markup. WeekBand Lite is not published on TradingView.
 
 ```text
 WeekBand Lite draws a range for the coming 5 trading days around the last daily close. It is the small version of a larger risk tool: same model, same bands, fewer elements on the chart. It does not tell you when to buy or sell, and it does not predict direction.
