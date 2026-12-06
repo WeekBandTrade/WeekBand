@@ -16,7 +16,7 @@ WeekBand Lite draws a range for the coming 5 trading days around the last daily 
 [*]Swings compared with the symbol's own last 3 years (lower than normal, normal, higher, much higher), also as background colour outside the plain Simple view, and a note when earnings fall inside the 5-day window ("The range may be too narrow"); a stock without a known date says so in grey.
 [/list]
 
-The Simple view (default) keeps the chart light: the typical range only, a short audit table with two lines, no background colour. "Simple + full chart" and the Standard view show everything.
+The Simple view (default) keeps the chart light: the typical range only, a short audit table with three lines (the two measured shares and, in grey, how many of the 250 days come from years the model learned from: on those days it is checked against prices it already knew, and the line goes away once all 250 days are newer), no background colour. "Simple + full chart" and the Standard view show everything. The small table sits at the top right; "Table position" in the settings moves it.
 
 [b]What the full version has and this one does not[/b]
 
@@ -84,7 +84,7 @@ For information and education only. Not investment advice and not a recommendati
 - **Band-Prüftabelle.** Für das Symbol im Chart und seine letzten 250 Tagesbalken: wie oft der Schlusskurs 5 Balken später im Bereich lag und wie oft ein Tagestief die untere Grenze erreichte. Schlechte Zahlen stehen da wie gute.
 - **Schwankung im 3-Jahres-Vergleich** des Symbols, auch als Hintergrundfarbe (ausser in der schlichten einfachen Ansicht), und ein Hinweis, wenn Quartalszahlen in das 5-Tage-Fenster fallen («Der Bereich kann zu eng sein»); bei einer Aktie ohne bekannten Termin steht das in Grau da.
 
-Die einfache Ansicht (Voreinstellung) hält den Chart leicht: nur der übliche Bereich, eine kurze Prüftabelle mit zwei Zeilen, keine Hintergrundfarbe. «Simple + full chart» und die Standardansicht zeigen alles.
+Die einfache Ansicht (Voreinstellung) hält den Chart leicht: nur der übliche Bereich, eine kurze Prüftabelle mit drei Zeilen (die zwei gemessenen Anteile und, in Grau, wie viele der 250 Tage aus Jahren stammen, aus denen das Modell gelernt hat: An diesen Tagen wird es an Kursen geprüft, die es schon kannte, und die Zeile verschwindet, sobald alle 250 Tage neuer sind), keine Hintergrundfarbe. «Simple + full chart» und die Standardansicht zeigen alles. Die kleine Tabelle steht oben rechts; «Table position» in den Einstellungen verschiebt sie.
 
 ### Was das Risk Tool mehr hat
 

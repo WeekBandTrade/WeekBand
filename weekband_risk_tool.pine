@@ -151,7 +151,8 @@ isDe = lang == "Deutsch"
 tx(string k) =>
     switch k
         "fc_date" => isDe ? "Prognose vom Schlusskurs am {0}" : "Forecast from the close of {0}"
-        "fc_stale" => isDe ? "Veraltet: Prognose vom Schlusskurs am {0}.\nZum neusten Schlusskurs gibt es keine." : "Out of date: forecast from the close of {0}.\nThe newest closed bar has none."
+        "fc_stale" => isDe ? "Veraltet: Prognose vom Schlusskurs am {0}\nZum neusten Schlusskurs gibt es keine." : "Out of date: forecast from the close of {0}.\nThe newest closed bar has none."
+        "fc_skipped" => isDe ? "Veraltet: Prognose vom Schlusskurs am {0}\nFür den letzten Handelstag hat dieses Symbol keinen Balken." : "Out of date: forecast from the close of {0}.\nThis symbol has no bar for the latest session."
         "stale" => isDe ? "Prognose ist veraltet (vom {3})" : "Forecast is out of date (from {3})"
         "stale_size" => isDe ? "keine: Prognose veraltet" : "none: forecast out of date"
         "no_forecast" => isDe ? "Keine Prognose zum letzten Schlusskurs" : "No forecast for the last close"
@@ -329,7 +330,8 @@ ownAdj() =>
 // follow the chart's ADJ setting)
 spyTicker = ticker.modify(spySym, adjustment = adjustment.dividends)
 // usDay1/2/6: the US trading days 1, 2 and 6 before SPY's bar, the days the model's three VIX inputs are read on
-[spyRet1, spyRet5, spyRet20, usDay1, usDay2, usDay6] = request.security(spyTicker, "D", [math.log(close / close[1]), math.log(close / close[5]), math.log(close / close[20]), time_tradingday[1], time_tradingday[2], time_tradingday[6]], lookahead = barmerge.lookahead_off)
+// usLast: the open of SPY's newest daily bar, whatever the chart's own newest bar is (for the skipped-session check)
+[spyRet1, spyRet5, spyRet20, usDay1, usDay2, usDay6, usLast] = request.security(spyTicker, "D", [math.log(close / close[1]), math.log(close / close[5]), math.log(close / close[20]), time_tradingday[1], time_tradingday[2], time_tradingday[6], last_bar_time], lookahead = barmerge.lookahead_off)
 // VIX of the previous day (VIX settles after the close). The VIX day ends after the stock's, so lookahead_off
 // gives the day before on history and the still-trading VIX on a live bar. lookahead_on with offsets [1] or
 // older reads only finished VIX days: the same value on history and live. The last 10 finished VIX days, oldest first:
@@ -522,6 +524,9 @@ EARN_MS = 8 * 86400000   // 8 calendar days after the bar's open: the next 5 tra
 earnSoon = isDaily and barstate.isconfirmed and not na(nextEarn) and nextEarn >= time and nextEarn <= time + EARN_MS
 // An info note, never part of the check's verdict. A single stock without a date says so in grey; funds and crypto report nothing
 earnUnknown = syminfo.type == "stock" and na(nextEarn)
+// The table's earnings row only where a report can exist: a single stock, or any symbol the data vendor has a date
+// for. Funds, crypto and everything else get no row at all
+earnRow = earnOn and (syminfo.type == "stock" or not na(nextEarn))
 
 // ---------------------------------------------------------------- watchlist (one request per symbol, at most 20)
 // The 14 own inputs are summed inside the request; the 6 SPY/VIX inputs are added on the chart (the same US calendar
@@ -679,6 +684,20 @@ earnText = simple ? tx(lastEarnSoon ? "earn_note" : earnUnknown ? "earn_unknown"
 earnTip = lastEarnSoon ? (simple ? fmtDay(int(nextEarn)) : str.format_time(int(nextEarn), "yyyy-MM-dd", syminfo.timezone)) : ""
 earnCol = lastEarnSoon or not earnUnknown ? color.white : color.gray
 
+// ---------------------------------------------------------------- skipped sessions
+// A thinly traded stock prints no bar on a day without a trade, so its newest bar, forecast included, can be days
+// old while the market has moved on. SPY's newest bar (usLast) is the US calendar, holidays included: it counts as
+// closed 6.5 hours after its open. While it is still trading, the last closed session is SPY's day before (known on
+// a chart that has today's bar), else the weekday before.
+// US-listed stocks and funds only: other exchanges and crypto keep calendars of their own, which Pine cannot read.
+// shortcut: that weekday can be a holiday, so in the session after a holiday a stock without a trade yet today reads out of date until its first trade; use the exchange's calendar once Pine exposes one.
+// shortcut: an early close (13:00) counts as closed only at 16:00, so a skipped half day shows three hours late.
+const int DAY_MS = 86400000
+const int US_SESSION_MS = 23400000
+dayOf(int t) => t - t % DAY_MS
+usDone = timenow >= usLast + US_SESSION_MS ? dayOf(usLast) : time_tradingday == dayOf(usLast) ? usDay1 : dayOf(usLast) - (dayofweek(usLast, "UTC") == dayofweek.monday ? 3 : 1) * DAY_MS
+fcSkipped = barstate.islast and isDaily and syminfo.country == "US" and (syminfo.type == "stock" or syminfo.type == "fund") and not na(lastTime) and not na(usDone) and dayOf(lastTime) < usDone
+
 // ---------------------------------------------------------------- pre-trade check (held back, see CHECK_ON)
 // Judges four things and nothing else (external review, 2026-12-06): the forecast is current, the symbol is directly
 // validated, a tradable size fits the account, and the stop is not inside the typical range. Never the direction of a
@@ -692,9 +711,13 @@ var float chkFx = na
 if isDaily and barstate.isconfirmed
     chkFcOk := not na(predLog)
     chkFx := chkFcOk ? fx : chkFx
-// Stale: a newer daily bar closed without a forecast (an input was missing that day), so the ranges on screen belong
-// to an older close. Every view says so and shows no size until a new forecast exists.
-fcStale = isDaily and not chkFcOk and not na(lastClose)
+// Stale: a newer daily bar closed without a forecast (an input was missing that day), or the symbol has no bar at all
+// for the market's last closed session (fcSkipped), so the ranges on screen belong to an older close. Every view says
+// so and shows no size until a new forecast exists.
+fcStale = isDaily and not na(lastClose) and (not chkFcOk or fcSkipped)
+// Which of the two, for the texts
+fcKey = not fcStale ? "fc_date" : chkFcOk ? "fc_skipped" : "fc_stale"
+fcWhy = chkFcOk ? "No bar for the latest session" : "The newest closed bar has none"
 isCrypto = syminfo.type == "crypto"
 userStop = stopIn > 0
 chkEntry = entryIn > 0 ? entryIn : lastClose
@@ -719,6 +742,10 @@ sizeLimited = affordQty(useEntry) < riskQty(useEntry, useStop)
 usePosVal = useQty * useEntry * syminfo.pointvalue
 // The loss at the stop of the size shown, in the account currency: below the entered risk after rounding down or the account's cap
 useLoss = useQty * math.abs(useEntry - useStop) * syminfo.pointvalue / chkFx
+// What the size costs, in the account currency like the loss: one currency in every size line. The value in the
+// symbol's own currency is the tooltip, when the two differ
+usePosAcc = usePosVal / chkFx
+posTip = accCcy == syminfo.currency or not (useQty > 0) ? "" : fmtNum(usePosVal, "#,##0.00") + " " + syminfo.currency
 stopInside = userStop and not wrongSide and (isLong ? stopIn > chkEdge : stopIn < chkEdge)   // on the edge: not inside
 chkWhy = not isDaily ? "not_daily" : fcStale ? "stale" : not chkFcOk ? "no_forecast" : not validatedMkt ? (isCrypto ? "not_validated_crypto" : "not_validated") : not userStop ? "no_stop" : na(chkFx) ? "no_fx" : wrongSide ? (isLong ? "wrong_side_long" : "wrong_side_short") : not (riskQty(useEntry, useStop) > 0) ? "risk_too_high" : not (useQty > 0) ? "too_expensive" : stopInside ? "inside_band" : "outside_band"
 // Red only when no tradable size fits, yellow only for a stop inside the typical range; whatever cannot be judged is grey
@@ -736,7 +763,7 @@ unitWord(float q) => isCrypto ? syminfo.basecurrency : tx("unit_" + (syminfo.typ
 // and never names a size the account cannot pay for; a size cut by the account says so in plain words
 sizeText() =>
     step = nz(chkStep, 1)
-    fcStale ? tx("stale_size") : na(lastClose) ? "–" : na(chkFx) ? str.format(tx("no_fx"), "", accCcy, syminfo.currency) : na(useQty) ? tx(isLong ? "wrong_side_long" : "wrong_side_short") : not (riskQty(useEntry, useStop) > 0) ? str.format(tx("too_small"), fmtNum(riskPct, "#.##"), fmtNum(step, "#,###.########") + " " + unitWord(step)) : not (useQty > 0) ? tx("too_expensive") : str.format(tx("at_most_worth"), fmtNum(useQty, "#,###.########"), unitWord(useQty), fmtNum(usePosVal, "#,##0.00"), syminfo.currency, fmtNum(useLoss, "#,##0.00"), accCcy) + (sizeLimited ? "\n" + tx("limited") : "")
+    fcStale ? tx("stale_size") : na(lastClose) ? "–" : na(chkFx) ? str.format(tx("no_fx"), "", accCcy, syminfo.currency) : na(useQty) ? tx(isLong ? "wrong_side_long" : "wrong_side_short") : not (riskQty(useEntry, useStop) > 0) ? str.format(tx("too_small"), fmtNum(riskPct, "#.##"), fmtNum(step, "#,###.########") + " " + unitWord(step)) : not (useQty > 0) ? tx("too_expensive") : str.format(tx("at_most_worth"), fmtNum(useQty, "#,###.########"), unitWord(useQty), fmtNum(usePosAcc, "#,##0.00"), accCcy, fmtNum(useLoss, "#,##0.00"), accCcy) + (sizeLimited ? "\n" + tx("limited") : "")
 // One column: the light as a word on its colour (the colour is never the only cue), the reason, one detail. Top centre
 // by default: at the top right it covered the newest candles and hid the labels at the chart's right
 // edge. Panel position moves it to the corner that covers least on the user's own chart
@@ -784,7 +811,7 @@ drawCheck() =>
 
 // ---------------------------------------------------------------- size in the Data Window, lines and labels
 plot(sizerOn ? useQty : na, "units", display = display.data_window)
-plot(sizerOn ? usePosVal : na, "position_value", display = display.data_window)
+plot(sizerOn ? usePosAcc : na, "position_value", display = display.data_window)
 plot(sizerOn ? useLoss : na, "loss_at_stop", display = display.data_window)
 
 var array<line> lines = array.new_line()
@@ -829,9 +856,9 @@ if barstate.islast
             labels.push(lvlLabel(l1Hi, lastClose, "Range high", colP1, "Range high " + fmtPx(l1Hi) + edgeTip + "high reached the upper edge in " + fmtPct(TOUCH_HI1) + testedText + ", more often than the close ended above it."))
             labels.push(lvlLabel(l1Lo, lastClose, "Range low", colP1, "Range low " + fmtPx(l1Lo) + edgeTip + "low reached the lower edge in " + fmtPct(TOUCH_LO1) + testedText + ", more often than the close ended below it."))
         // The forecast's date at a glance: under the lowest projected line, the box ending at the last confirmed bar so
-        // it cannot reach the price axis. When a newer bar closed without a forecast it says so
+        // it cannot reach the price axis. When the forecast is out of date it says so
         fcDay = simple ? fmtDay(lastTime) : str.format_time(lastTime, "yyyy-MM-dd", syminfo.timezone)
-        fcText = simple ? str.format(tx(fcStale ? "fc_stale" : "fc_date"), fcDay) : (fcStale ? "OUT OF DATE: forecast from the close of " + fcDay + "\nThe newest closed bar has none" : "Forecast from the close of " + fcDay)
+        fcText = simple ? str.format(tx(fcKey), fcDay) : (fcStale ? "OUT OF DATE: forecast from the close of " + fcDay + "\n" + fcWhy : "Forecast from the close of " + fcDay)
         labels.push(label.new(lastBar, lean ? l1Lo : l2Lo, fcText, style = label.style_label_upper_right, color = color.new(fcStale ? colWarn : color.gray, 20), textcolor = fcStale ? color.black : color.white, size = size.small, textalign = text.align_left))
         // The short Standard regime label stays centred over the bar; the long Simple one (corner table off) and the
         // earnings label end at the last confirmed bar (box to its left), like the date label, so they cannot reach
@@ -868,7 +895,7 @@ if barstate.islast
             if na(lastBar)
                 r := tbl.row(r, tx("no_forecast_yet"), "")
             else
-                tbl.cell(0, r, str.format(tx(fcStale ? "fc_stale" : "fc_date"), fmtDay(lastTime)), text_color = fcStale ? colWarn : color.white, text_halign = text.align_left, text_size = size.normal)
+                tbl.cell(0, r, str.format(tx(fcKey), fmtDay(lastTime)), text_color = fcStale ? colWarn : color.white, text_halign = text.align_left, text_size = size.normal)
                 tbl.cell(1, r, fmtPx(lastClose), text_color = color.white, text_size = size.normal)
                 r += 1
             r := tbl.row(r, str.format(tx("range1"), fmtDay(endTime)), str.format(tx("from_to"), fmtPx(l1Lo), fmtPx(l1Hi)), tx("range_tip"))
@@ -878,8 +905,8 @@ if barstate.islast
             if lvlOn and userStop
                 r := tbl.row(r, tx("your_stop"), fmtPx(stopIn) + (stopInside ? "\n" + tx("inside_band") : ""))
             if sizerOn
-                r := tbl.row(r, str.format(tx("size_with"), fmtNum(account, "#,###.##"), accCcy, fmtNum(riskPct, fmt)) + (userStop or na(lastBar) ? "" : "\n" + str.format(tx("size_edge"), fmtPx(chkEdge))), sizeText())
-            if earnOn
+                r := tbl.row(r, str.format(tx("size_with"), fmtNum(account, "#,###.##"), accCcy, fmtNum(riskPct, fmt)) + (userStop or na(lastBar) ? "" : "\n" + str.format(tx("size_edge"), fmtPx(chkEdge))), sizeText(), posTip)
+            if earnRow
                 tbl.cell(0, r, tx("earn_row"), text_color = color.white, text_halign = text.align_left, text_size = size.small, tooltip = earnTip)
                 tbl.cell(1, r, wrapText(earnText, 40), text_color = earnCol, text_size = size.small, tooltip = earnTip)
                 r += 1
@@ -899,12 +926,12 @@ if barstate.islast
                 // The same size as the Simple view (sizeQty): rounded down to the step and capped at the account
                 noSize = fcStale ? "n/a: forecast out of date" : na(lastBar) ? "n/a" : na(chkFx) ? "n/a: no rate " + accCcy + " to " + syminfo.currency : na(useQty) ? "n/a: the stop is not on the loss side of the entry" : not (riskQty(useEntry, useStop) > 0) ? "Account too small for " + str.tostring(nz(chkStep, 1), "#.########") + " unit at " + str.tostring(riskPct, fmt) + " % risk" : not (useQty > 0) ? "n/a: the smallest size costs more than the account" : ""
                 r := tbl.row(r, userStop ? "Units" : "Units (stop at range " + (isLong ? "low " : "high ") + fmtPx(chkEdge) + ")", noSize != "" ? noSize : str.tostring(useQty, "#.########"))
-                r := tbl.row(r, "Position value", noSize != "" ? "n/a" : str.tostring(usePosVal, fmt) + " " + syminfo.currency)
+                r := tbl.row(r, "Position value", noSize != "" ? "n/a" : str.tostring(usePosAcc, fmt) + " " + accCcy, posTip)
                 r := tbl.row(r, "Loss at the stop", noSize != "" ? "n/a" : str.tostring(useLoss, fmt) + " " + accCcy + " (" + str.tostring(100 * useLoss / account, fmt) + " % of account; risk set: " + str.tostring(riskPct, fmt) + " %)")
                 if noSize == "" and sizeLimited
                     r := tbl.row(r, "Size limited by account, not by risk", "")
             r := tbl.row(r, "Vol size multiplier (info only)", str.tostring(lastSize, fmt) + ", not in the size")
-            if earnOn
+            if earnRow
                 tbl.cell(0, r, "Earnings in next 5 days", text_color = color.white, text_halign = text.align_left, text_size = size.small, tooltip = earnTip)
                 tbl.cell(1, r, wrapText(earnText, 40), text_color = earnCol, text_size = size.small, tooltip = earnTip)
                 r += 1
