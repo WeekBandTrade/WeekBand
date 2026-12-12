@@ -31,6 +31,22 @@ as part of the move.
 A close exactly on a boundary counts as inside. Over many weeks, about 68 % of the closes should land inside the
 typical range and about 95 % inside the wide range. Rows are only appended: misses stay in the file forever.
 
+**When the record is reviewed.** Set on 2026-12-12, before the second week was scored, and not changed afterwards.
+A single week is never judged: the 23 prices often move together, and in a backtest of the same 23 symbols
+(2015-01-02 to 2026-11-13, 620 weeks, each year forecast by a model fitted only on earlier years, as in
+[VALIDATION.md](../VALIDATION.md)) 21 % of the weeks had 11 or fewer closes inside the typical range. After 26 and
+after 52 scored weeks, counting from the week of 4 December 2026, all weeks so far are pooled. If the share inside
+either range is outside these limits, the model gets a review:
+
+| After | Inside typical | Inside wide |
+|-------|----------------|-------------|
+| 26 weeks | 59.7 % to 73.4 % | 90.5 % to 97.7 % |
+| 52 weeks | 61.7 % to 70.7 % | 92.4 % to 96.8 % |
+
+The limits are the 2.5 % and 97.5 % points of all 26-week and 52-week stretches in that backtest; there, 7.7 % and
+9.8 % of the stretches crossed a limit by chance. A review gets a dated note here. It never edits a published
+forecast, results.csv or symbols.csv, and a changed model would get its own record.
+
 **Not advice.** These are historical records of what the forecast said and what happened. They do not tell you
 whether to buy or sell anything, and past results do not promise future ones.
 
@@ -66,6 +82,23 @@ Dividende dazwischen zählt also zur Bewegung.
 
 Ein Schlusskurs genau auf einer Grenze zählt als innerhalb. Über viele Wochen sollten etwa 68 % der Schlusskurse im
 üblichen Bereich liegen und etwa 95 % im weiten. Zeilen werden nur angehängt: Fehltreffer bleiben für immer stehen.
+
+**Wann die Bilanz geprüft wird.** Festgelegt am 12.12.2026, bevor die zweite Woche bewertet war, und danach nicht
+mehr geändert. Eine einzelne Woche wird nie beurteilt: Die 23 Kurse bewegen sich oft gemeinsam, und in einem
+Backtest derselben 23 Symbole (2.1.2015 bis 13.11.2026, 620 Wochen, jedes Jahr von einem Modell prognostiziert, das
+nur auf früheren Jahren angepasst wurde, wie in [VALIDATION.md](../VALIDATION.md)) lagen in 21 % der Wochen 11 oder
+weniger Schlusskurse im üblichen Bereich. Nach 26 und nach 52 bewerteten Wochen, gezählt ab der Woche vom
+4. Dezember 2026, werden alle bisherigen Wochen zusammengezählt. Liegt der Anteil in einem der beiden Bereiche
+ausserhalb dieser Grenzen, wird das Modell geprüft:
+
+| Nach | Im üblichen Bereich | Im weiten Bereich |
+|------|---------------------|-------------------|
+| 26 Wochen | 59,7 % bis 73,4 % | 90,5 % bis 97,7 % |
+| 52 Wochen | 61,7 % bis 70,7 % | 92,4 % bis 96,8 % |
+
+Die Grenzen sind die 2,5-%- und 97,5-%-Punkte aller 26- und 52-Wochen-Abschnitte in diesem Backtest; dort lagen
+7,7 % und 9,8 % der Abschnitte zufällig ausserhalb. Eine Prüfung bekommt hier eine datierte Notiz. Sie ändert nie
+eine veröffentlichte Prognose, results.csv oder symbols.csv, und ein geändertes Modell bekäme eine eigene Bilanz.
 
 **Keine Anlageberatung.** Das sind historische Aufzeichnungen dessen, was die Prognose sagte und was eintrat. Sie
 sagen nicht, ob du etwas kaufen oder verkaufen sollst, und vergangene Ergebnisse versprechen keine künftigen.
