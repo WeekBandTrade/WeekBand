@@ -8,11 +8,11 @@
 
 | File | What it is |
 |---|---|
-| `weekband_risk_tool.pine` | WeekBand Risk Tool: the 5-day ranges, the band audit table and a position size for your stop |
-| `weekband_lite.pine` | WeekBand Lite: the same model and bands, with fewer elements on the chart. It is in this repo only, not on TradingView |
-| `descriptions/` | The descriptions: English in TradingView's markup, and German |
-| `VALIDATION.md` | How each tested figure in the descriptions was measured: method, data period, sample size, result |
-| `forward/` | The weekly forecasts and their scores, see Track record |
+| [`weekband_risk_tool.pine`](weekband_risk_tool.pine) | WeekBand Risk Tool: the 5-day ranges, the band audit table and a position size for your stop |
+| [`weekband_lite.pine`](weekband_lite.pine) | WeekBand Lite: the same model and bands, with fewer elements on the chart. It is in this repo only, not on TradingView |
+| [`descriptions/`](descriptions/) | The descriptions: English in TradingView's markup, and German |
+| [`VALIDATION.md`](VALIDATION.md) | How each tested figure in the descriptions was measured: method, data period, sample size, result |
+| [`forward/`](forward/README.md) | The weekly forecasts and their scores, see Track record |
 
 ## Install
 
