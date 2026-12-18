@@ -47,6 +47,71 @@ The limits are the 2.5 % and 97.5 % points of all 26-week and 52-week stretches 
 9.8 % of the stretches crossed a limit by chance. A review gets a dated note here. It never edits a published
 forecast, results.csv or symbols.csv, and a changed model would get its own record.
 
+**Candidate record with earnings windows.** Added on 2026-12-18. From the close of 18 December 2026 a second forecast
+for the same 23 symbols is recorded on the branch
+[`candidate-earnings`](https://github.com/WeekBandTrade/WeekBand/tree/candidate-earnings) of this repository, in
+its folder forward/candidate-earnings, which appears there with the first published week. The forecast files,
+results.csv, symbols.csv, score.py and review rule of this main branch, above, are unchanged by it.
+
+The candidate uses the main record's volatility forecast, prices and columns; only the factors that turn the forecast
+into ranges differ. Each range runs from the last session close × exp(−h) to the last session close × exp(+h), where
+h, the log half-width, is a factor times the forecast 5-session volatility, so the distance above the close is a
+little larger than the distance below. Six factors (rounded here) replace the main record's two:
+
+- `report`: a report date of the company falls on the forecast day or on one of the 5 following sessions: 1.77
+  (typical) and 4.19 (wide);
+- `no-report`: the stock had a report in the 400 days before the forecast day, but none falls in that window: 1.07 and
+  2.36;
+- `pooled`: no report in those 400 days: 1.12 and 2.57, the main record's factors, so the row equals the main
+  record's. This case comes first: a stock without a report in those 400 days stays `pooled` even if a date is listed
+  in its window. SPY, QQQ and IWM are never looked up and are always `pooled`.
+
+A factor is the 68 % or 95 % point of past absolute 5-day log moves divided by the forecast 5-session volatility, over
+the main record's past forecasts from 2014 to 2025. The `pooled` factors use all 300,079 of them. The `report` and
+`no-report` factors use only the forecasts of stocks with a report in the 400 days before: 28,275 windows with a
+report date in them and 269,655 without, sorted by the report dates as they were finally reported; the other 2,149
+count only for the `pooled` factors.
+
+Each file has the main record's columns plus `pair` (which factors were used) and `report_date`: the first report date
+on or after the forecast day, as a New York date, as listed in Yahoo Finance's earnings calendar at the time of the
+successful run that made the file (scheduled Saturday to Monday 12:45 Zurich time, or a later run by hand before the
+cut-off); empty if none is listed. Whether a stock had a report in the 400 days before is read from the same answer. A
+listed date can be an estimate; a date that moves later, or a report that comes late, is not corrected. A report date
+that is not a trading day does not mark a window (it still counts for the 400 days), so `report_date` can show such a
+date while a later date in the window makes the row `report`. A stock that reported recently and lists no next date
+gets `no-report`. A run makes no file if the calendar's answer has a defect the job detects (no dated entry, a missing
+or implausible date, or dates that do not show whether the stock reported in the 400 days before) or if the run fails;
+a defect it cannot see, such as a missing past date, is not detected. A week's cut-off, 15 minutes before the next
+session opens, is the latest time its push is handed to GitHub (which may record it a little later); a week not handed
+over by then stays missing and is never filled in later; a run whose confirmation is lost may still have published its
+file. Each file is committed before its cut-off and never edited afterwards. score.py on that branch scores the folder
+by the same rules into its own results.csv (rows are only appended), on the main record's timing: for example, the
+forecasts from the close of 18 December 2026 mature on Monday 28 December 2026, because 25 December is a holiday. Due
+rows are scored by the run that publishes the next candidate week, so a skipped or missing week postpones them.
+
+The published indicators use the main record's factors, not this earnings split.
+
+How it came about: the rule was chosen on data up to 2021 and passed one test on 2022 to 25 November 2026, with the
+final report dates and factors fitted on earlier data only. The frozen factors themselves have not been tested going
+forward; that, with the report dates known in advance, is what this record is for.
+
+**When the candidate record is reviewed.** Set on 2026-12-18, before any candidate week was scored, and not changed
+afterwards. Only completed weeks present in both records count. A week counts once every row of both records for that
+forecast day has its final result. The first 26 and the first 52 such weeks, in order of forecast day and counted from
+the first candidate week, are used. Rows are matched by symbol and forecast day, and a row counts when both records have
+a scored result for it (inside typical, inside wide or outside); each record's own result is used, and the two records'
+price downloads can differ slightly. A pair in which either record has no forecast, or whose two rows do not have the
+same `close_date`, is left out and listed in the review. Inside typical also counts as inside the wide range. For each
+range and each record: the share of rows inside, in percent rounded to one decimal, and the mean interval score. For
+half-width h (`typical_halfwidth_log` or `wide_halfwidth_log`) and 5-day log move m (`move_log`) the interval score is
+2h + (2/α) · max(0, |m| − h), with α = 0.32 for the typical and α = 0.05 for the wide range; lower is better. After 26
+common weeks the figures are only reported. After 52 common weeks the candidate counts as supported if both of its mean
+interval scores are strictly lower than the main record's and both of its shares lie inside the 52-week limits of the
+table above (61.7 % to 70.7 % and 92.4 % to 96.8 %, limits included); otherwise it counts as not supported. The two mean
+interval scores are compared unrounded. The shares are compared unrounded with the limits of the table, the limits
+included; they are reported to one decimal. The comparison uses all common rows, although a stock has a report in its
+window in only a few weeks a year, so it rests on few report windows and is noisy. A single week is never judged.
+
 **Not advice.** These are historical records of what the forecast said and what happened. They do not tell you
 whether to buy or sell anything, and past results do not promise future ones.
 
@@ -99,6 +164,81 @@ ausserhalb dieser Grenzen, wird das Modell geprüft:
 Die Grenzen sind die 2,5-%- und 97,5-%-Punkte aller 26- und 52-Wochen-Abschnitte in diesem Backtest; dort lagen
 7,7 % und 9,8 % der Abschnitte zufällig ausserhalb. Eine Prüfung bekommt hier eine datierte Notiz. Sie ändert nie
 eine veröffentlichte Prognose, results.csv oder symbols.csv, und ein geändertes Modell bekäme eine eigene Bilanz.
+
+**Kandidat mit Berichtsfenstern.** Ergänzt am 18.12.2026. Ab dem Schlusskurs vom 18. Dezember 2026 wird für dieselben
+23 Symbole eine zweite Prognose aufgezeichnet, im Branch
+[`candidate-earnings`](https://github.com/WeekBandTrade/WeekBand/tree/candidate-earnings) dieses Repositorys,
+dort im Ordner forward/candidate-earnings, der mit der ersten veröffentlichten Woche erscheint. Die
+Prognosedateien, results.csv, symbols.csv, score.py und die Prüfregel dieses Hauptbranches, oben, bleiben
+dadurch unverändert.
+
+Der Kandidat nutzt die Volatilitätsprognose, die Kurse und die Spalten der Hauptbilanz; nur die Faktoren, die aus der
+Prognose Bereiche machen, sind andere. Jeder Bereich reicht vom Schlusskurs der letzten Sitzung × exp(−h) bis zum
+Schlusskurs der letzten Sitzung × exp(+h); dabei ist h, die halbe logarithmische Breite, ein Faktor mal die
+prognostizierte Volatilität über 5 Handelstage. Der Abstand nach oben ist daher etwas grösser als der nach unten.
+Sechs Faktoren (hier gerundet) ersetzen die zwei der Hauptbilanz:
+
+- `report`: ein Berichtsdatum des Unternehmens fällt auf den Prognosetag oder einen der 5 folgenden Handelstage: 1,77
+  (üblich) und 4,19 (weit);
+- `no-report`: die Aktie hatte in den 400 Tagen vor dem Prognosetag einen Bericht, im Fenster liegt aber keiner: 1,07
+  und 2,36;
+- `pooled`: kein Bericht in diesen 400 Tagen: 1,12 und 2,57, die Faktoren der Hauptbilanz; die Zeile gleicht dann der
+  Hauptbilanz. Dieser Fall geht vor: Eine Aktie ohne Bericht in diesen 400 Tagen bleibt `pooled`, auch wenn in ihrem
+  Fenster ein Datum steht. Für SPY, QQQ und IWM wird nie nachgeschaut, sie sind immer `pooled`.
+
+Ein Faktor ist der 68-%- bzw. 95-%-Punkt vergangener absoluter logarithmischer 5-Tage-Bewegungen, geteilt durch die
+prognostizierte Volatilität über 5 Handelstage, auf den früheren Prognosen der Hauptbilanz von 2014 bis 2025. Die
+Faktoren von `pooled` nutzen alle 300'079. Die Faktoren von `report` und `no-report` nutzen nur die Prognosen von
+Aktien mit einem Bericht in den 400 Tagen davor: 28'275 Fenster mit einem Berichtsdatum darin und 269'655 ohne,
+zugeordnet nach den endgültig gemeldeten Berichtsdaten; die übrigen 2'149 zählen nur für die Faktoren von `pooled`.
+
+Jede Datei hat die Spalten der Hauptbilanz und dazu `pair` (welche Faktoren galten) und `report_date`: das erste
+Berichtsdatum am oder nach dem Prognosetag, als New Yorker Datum, wie es im Berichtskalender von Yahoo Finance beim
+erfolgreichen Lauf stand, der die Datei erstellt hat (geplant Samstag bis Montag 12:45 Zürcher Zeit, oder ein späterer
+Lauf von Hand vor dem Stichzeitpunkt); leer, wenn keines eingetragen ist. Ob eine Aktie in den 400 Tagen davor einen
+Bericht hatte, stammt aus derselben Antwort. Ein eingetragenes Datum kann eine Schätzung sein; ein später verschobenes
+Datum oder ein verspäteter Bericht wird nicht korrigiert. Ein Berichtsdatum, das kein Handelstag ist, markiert kein
+Fenster (für die 400 Tage zählt es trotzdem); `report_date` kann daher ein solches Datum zeigen, während ein späteres
+Datum im Fenster die Zeile zu `report` macht. Eine Aktie, die kürzlich berichtet hat und kein nächstes Datum nennt,
+bekommt `no-report`. Ein Lauf erstellt keine Datei, wenn die Antwort des Kalenders einen Fehler hat, den der Job
+erkennt (kein datierter Eintrag, ein fehlendes oder unplausibles Datum, oder Daten, die nicht zeigen, ob die Aktie in
+den 400 Tagen davor berichtet hat), oder wenn der Lauf scheitert; einen Fehler, den er nicht sehen kann, etwa ein
+fehlendes vergangenes Datum, erkennt er nicht. Der Stichzeitpunkt einer Woche, 15 Minuten vor der Eröffnung der nächsten
+Sitzung, ist der späteste Zeitpunkt, zu dem ihr Push an GitHub übergeben wird (GitHub kann ihn etwas später verbuchen);
+eine bis dahin nicht übergebene Woche fehlt und wird nie nachgetragen; ein Lauf, dessen Bestätigung verloren ging, kann
+seine Datei trotzdem veröffentlicht haben. Jede Datei wird vor ihrem Stichzeitpunkt eingecheckt und danach nie mehr
+geändert. score.py in diesem Branch bewertet den Ordner nach denselben Regeln in eine eigene results.csv (Zeilen werden
+nur angehängt), im Takt der Hauptbilanz: Zum Beispiel sind die Prognosen vom Schlusskurs des 18. Dezember 2026 erst am
+Montag, 28. Dezember 2026 fällig, weil der 25. Dezember ein Feiertag ist. Fällige Zeilen bewertet der Lauf, der die
+nächste Kandidatenwoche veröffentlicht; eine ausgelassene oder fehlende Woche verschiebt sie.
+
+Die veröffentlichten Indikatoren verwenden die Faktoren der Hauptbilanz, nicht diese Aufteilung nach Berichten.
+
+Wie es dazu kam: Die Regel wurde auf Daten bis 2021 gewählt und hat einen Test auf 2022 bis 25. November 2026
+bestanden, mit den endgültigen Berichtsdaten und mit Faktoren, die nur auf früheren Daten bestimmt wurden. Die
+eingefrorenen Faktoren selbst sind vorwärts nicht getestet; das, zusammen mit den im Voraus bekannten Berichtsdaten,
+soll diese Bilanz zeigen.
+
+**Wann der Kandidat geprüft wird.** Festgelegt am 18.12.2026, bevor eine Kandidatenwoche bewertet war, und danach
+nicht mehr geändert. Es zählen nur abgeschlossene Wochen, die in beiden Bilanzen vorkommen. Eine Woche zählt, sobald
+jede Zeile beider Bilanzen für diesen Prognosetag ihr endgültiges Ergebnis hat. Verwendet werden die ersten 26 und die
+ersten 52 solchen Wochen, in der Reihenfolge der Prognosetage und gezählt ab der ersten Kandidatenwoche. Zeilen werden
+über Symbol und Prognosetag zugeordnet, und eine Zeile zählt, wenn beide Bilanzen für sie ein bewertetes Ergebnis haben
+(inside typical, inside wide oder outside); es gilt das eigene Ergebnis jeder Bilanz, und die Kursabfragen der beiden
+Bilanzen können leicht voneinander abweichen. Ein Paar, bei dem eine der beiden Bilanzen keine Prognose hat oder dessen
+zwei Zeilen nicht dasselbe `close_date` haben, wird weggelassen und in der Prüfung aufgeführt. Inside typical zählt auch
+als innerhalb des weiten Bereichs. Für jeden Bereich und jede Bilanz: der Anteil der Zeilen innerhalb, in Prozent auf
+eine Nachkommastelle gerundet, und der mittlere Intervall-Score. Für die halbe Breite h (`typical_halfwidth_log` oder
+`wide_halfwidth_log`) und die logarithmische 5-Tage-Bewegung m (`move_log`) ist der Intervall-Score
+2h + (2/α) · max(0, |m| − h), mit α = 0,32 für den üblichen und α = 0,05 für den weiten Bereich; kleiner ist besser.
+Nach 26 gemeinsamen Wochen werden die Zahlen nur berichtet. Nach 52 gemeinsamen Wochen gilt der Kandidat als gestützt,
+wenn seine beiden mittleren Intervall-Scores echt kleiner sind als die der Hauptbilanz und seine beiden Anteile
+innerhalb der 52-Wochen-Grenzen der Tabelle oben liegen (61,7 % bis 70,7 % und 92,4 % bis 96,8 %, Grenzen
+eingeschlossen); sonst gilt er als nicht gestützt. Die beiden mittleren Intervall-Scores werden ungerundet verglichen.
+Die Anteile werden ungerundet mit den Grenzen der Tabelle verglichen, Grenzen eingeschlossen; berichtet werden sie auf
+eine Nachkommastelle. Der Vergleich nutzt alle gemeinsamen Zeilen, obwohl eine Aktie nur in wenigen Wochen im Jahr einen
+Bericht im Fenster hat; er stützt sich also auf wenige Berichtsfenster und ist verrauscht. Eine einzelne Woche wird nie
+beurteilt.
 
 **Keine Anlageberatung.** Das sind historische Aufzeichnungen dessen, was die Prognose sagte und was eintrat. Sie
 sagen nicht, ob du etwas kaufen oder verkaufen sollst, und vergangene Ergebnisse versprechen keine künftigen.
