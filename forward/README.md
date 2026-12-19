@@ -64,9 +64,10 @@ weeks scored after that date. A single week is never judged: the 23 prices often
 
 ### First record (closed)
 
-This is the original description with the original rules. On 19 December 2026 only three things were changed in it: which
-script it belongs to, the sentence about the two targets, and how score.py is called. With two scored weeks the review after 26
-weeks will not be reached.
+This is the original description. On 19 December 2026 four things were changed in it: which script it belongs to, the
+sentence about the two targets, how score.py is called, and the review rule, whose limits came from a backtest and are no
+longer repeated here. The [unchanged original](https://github.com/WeekBandTrade/WeekBand/blob/39b7ce1f8549520062bc40b304d5b61edd37acf5/forward/README.md)
+stays readable.
 
 **What is tracked.** Every week, at the close of the last trading day (Friday, or Thursday before a Friday holiday), WeekBand's 5-day forecast for a fixed list of 23 symbols:
 SPY, QQQ, IWM and the 20 largest US companies by market cap on 4 December 2026 that WeekBand could forecast ([symbols.csv](symbols.csv); SpaceX and Anthropic were listed too recently).
@@ -95,21 +96,9 @@ as part of the move.
 A close exactly on a boundary counts as inside. The targets are 68 % inside the typical range
 and 95 % inside the wide range. Whether the ranges meet them is what this record is for. Rows are only appended: misses stay in the file forever.
 
-**When the record is reviewed.** Set on 2026-12-12, before the second week was scored, and not changed afterwards.
-A single week is never judged: the 23 prices often move together, and in a backtest of the same 23 symbols
-(2015-01-02 to 2026-11-13, 620 weeks, each year forecast by a model fitted only on earlier years, as in
-[VALIDATION.md](../VALIDATION.md)) 21 % of the weeks had 11 or fewer closes inside the typical range. After 26 and
-after 52 scored weeks, counting from the week of 4 December 2026, all weeks so far are pooled. If the share inside
-either range is outside these limits, the model gets a review:
-
-| After | Inside typical | Inside wide |
-|-------|----------------|-------------|
-| 26 weeks | 59.7 % to 73.4 % | 90.5 % to 97.7 % |
-| 52 weeks | 61.7 % to 70.7 % | 92.4 % to 96.8 % |
-
-The limits are the 2.5 % and 97.5 % points of all 26-week and 52-week stretches in that backtest; there, 7.7 % and
-9.8 % of the stretches crossed a limit by chance. A review gets a dated note here. It never edits a published
-forecast, results.csv or symbols.csv, and a changed model would get its own record.
+**When the record is reviewed.** The rule was set on 2026-12-12, before the second week was scored: a review after 26 and
+after 52 scored weeks, with fixed limits. With two scored weeks it will never apply. Its wording and limits are in the
+[version of 19 December 2026](https://github.com/WeekBandTrade/WeekBand/blob/39b7ce1f8549520062bc40b304d5b61edd37acf5/forward/README.md).
 
 ### Candidate record
 
@@ -175,10 +164,10 @@ range and each record: the share of rows inside, in percent rounded to one decim
 half-width h (`typical_halfwidth_log` or `wide_halfwidth_log`) and 5-day log move m (`move_log`) the interval score is
 2h + (2/α) · max(0, |m| − h), with α = 0.32 for the typical and α = 0.05 for the wide range; lower is better. After 26
 common weeks the figures are only reported. After 52 common weeks the candidate counts as supported if both of its mean
-interval scores are strictly lower than the main record's and both of its shares lie inside the 52-week limits of the
-table above (61.7 % to 70.7 % and 92.4 % to 96.8 %, limits included); otherwise it counts as not supported. The two mean
-interval scores are compared unrounded. The shares are compared unrounded with the limits of the table, the limits
-included; they are reported to one decimal. The comparison uses all common rows, although a stock has a report in its
+interval interval scores are strictly lower than the main record's and both of its shares lie inside the first record's 52-week
+limits, limits included (see the [version of 19 December 2026](https://github.com/WeekBandTrade/WeekBand/blob/39b7ce1f8549520062bc40b304d5b61edd37acf5/forward/README.md));
+otherwise it counts as not supported. The two mean interval scores are compared unrounded. The shares are compared
+unrounded with those limits, the limits included; they are reported to one decimal. The comparison uses all common rows, although a stock has a report in its
 window in only a few weeks a year, so it rests on few report windows and is noisy. A single week is never judged.
 
 ### Not advice
@@ -250,9 +239,10 @@ für Wochen, die danach bewertet werden. Eine einzelne Woche wird nie beurteilt:
 
 ### Erste Bilanz (abgeschlossen)
 
-Das ist die ursprüngliche Beschreibung mit den ursprünglichen Regeln. Am 19. Dezember 2026 wurden darin nur drei Dinge
-geändert: zu welchem Skript sie gehört, der Satz über die beiden Ziele und der Aufruf von score.py. Mit zwei bewerteten Wochen
-wird die Prüfung nach 26 Wochen nicht erreicht.
+Das ist die ursprüngliche Beschreibung. Am 19. Dezember 2026 wurden darin vier Dinge geändert: zu welchem Skript sie
+gehört, der Satz über die beiden Ziele, der Aufruf von score.py und die Prüfregel, deren Grenzen aus einem Backtest
+stammten und hier nicht mehr wiederholt werden. Das [unveränderte Original](https://github.com/WeekBandTrade/WeekBand/blob/39b7ce1f8549520062bc40b304d5b61edd37acf5/forward/README.md)
+bleibt lesbar.
 
 **Was verfolgt wird.** Jede Woche, zum Schlusskurs am letzten Handelstag (Freitag, oder Donnerstag vor einem Feiertag am Freitag), die 5-Tage-Prognose von WeekBand für eine feste Liste
 von 23 Symbolen: SPY, QQQ, IWM und die 20 grössten US-Unternehmen nach Börsenwert am 4. Dezember 2026, für die WeekBand eine Prognose hat
@@ -286,22 +276,9 @@ Dividende dazwischen zählt also zur Bewegung.
 Ein Schlusskurs genau auf einer Grenze zählt als innerhalb. Die Ziele sind 68 % im üblichen
 und 95 % im weiten Bereich. Ob die Bereiche sie erreichen, soll diese Bilanz zeigen. Zeilen werden nur angehängt: Fehltreffer bleiben für immer stehen.
 
-**Wann die Bilanz geprüft wird.** Festgelegt am 12.12.2026, bevor die zweite Woche bewertet war, und danach nicht
-mehr geändert. Eine einzelne Woche wird nie beurteilt: Die 23 Kurse bewegen sich oft gemeinsam, und in einem
-Backtest derselben 23 Symbole (2.1.2015 bis 13.11.2026, 620 Wochen, jedes Jahr von einem Modell prognostiziert, das
-nur auf früheren Jahren angepasst wurde, wie in [VALIDATION.md](../VALIDATION.md)) lagen in 21 % der Wochen 11 oder
-weniger Schlusskurse im üblichen Bereich. Nach 26 und nach 52 bewerteten Wochen, gezählt ab der Woche vom
-4. Dezember 2026, werden alle bisherigen Wochen zusammengezählt. Liegt der Anteil in einem der beiden Bereiche
-ausserhalb dieser Grenzen, wird das Modell geprüft:
-
-| Nach | Im üblichen Bereich | Im weiten Bereich |
-|------|---------------------|-------------------|
-| 26 Wochen | 59,7 % bis 73,4 % | 90,5 % bis 97,7 % |
-| 52 Wochen | 61,7 % bis 70,7 % | 92,4 % bis 96,8 % |
-
-Die Grenzen sind die 2,5-%- und 97,5-%-Punkte aller 26- und 52-Wochen-Abschnitte in diesem Backtest; dort lagen
-7,7 % und 9,8 % der Abschnitte zufällig ausserhalb. Eine Prüfung bekommt hier eine datierte Notiz. Sie ändert nie
-eine veröffentlichte Prognose, results.csv oder symbols.csv, und ein geändertes Modell bekäme eine eigene Bilanz.
+**Wann die Bilanz geprüft wird.** Die Regel wurde am 12.12.2026 festgelegt, bevor die zweite Woche bewertet war: eine
+Prüfung nach 26 und nach 52 bewerteten Wochen, mit festen Grenzen. Mit zwei bewerteten Wochen kommt sie nie zum Zug. Ihr
+Wortlaut und ihre Grenzen stehen in der [Fassung vom 19. Dezember 2026](https://github.com/WeekBandTrade/WeekBand/blob/39b7ce1f8549520062bc40b304d5b61edd37acf5/forward/README.md).
 
 ### Kandidat
 
@@ -377,10 +354,10 @@ eine Nachkommastelle gerundet, und der mittlere Intervall-Score. Für die halbe 
 2h + (2/α) · max(0, |m| − h), mit α = 0,32 für den üblichen und α = 0,05 für den weiten Bereich; kleiner ist besser.
 Nach 26 gemeinsamen Wochen werden die Zahlen nur berichtet. Nach 52 gemeinsamen Wochen gilt der Kandidat als gestützt,
 wenn seine beiden mittleren Intervall-Scores echt kleiner sind als die der Hauptbilanz und seine beiden Anteile
-innerhalb der 52-Wochen-Grenzen der Tabelle oben liegen (61,7 % bis 70,7 % und 92,4 % bis 96,8 %, Grenzen
-eingeschlossen); sonst gilt er als nicht gestützt. Die beiden mittleren Intervall-Scores werden ungerundet verglichen.
-Die Anteile werden ungerundet mit den Grenzen der Tabelle verglichen, Grenzen eingeschlossen; berichtet werden sie auf
-eine Nachkommastelle. Der Vergleich nutzt alle gemeinsamen Zeilen, obwohl eine Aktie nur in wenigen Wochen im Jahr einen
+innerhalb der 52-Wochen-Grenzen der ersten Bilanz liegen, Grenzen eingeschlossen (siehe die
+[Fassung vom 19. Dezember 2026](https://github.com/WeekBandTrade/WeekBand/blob/39b7ce1f8549520062bc40b304d5b61edd37acf5/forward/README.md));
+sonst gilt er als nicht gestützt. Die beiden mittleren Intervall-Scores werden ungerundet verglichen. Die Anteile werden
+ungerundet mit diesen Grenzen verglichen, Grenzen eingeschlossen; berichtet werden sie auf eine Nachkommastelle. Der Vergleich nutzt alle gemeinsamen Zeilen, obwohl eine Aktie nur in wenigen Wochen im Jahr einen
 Bericht im Fenster hat; er stützt sich also auf wenige Berichtsfenster und ist verrauscht. Eine einzelne Woche wird nie
 beurteilt.
 
