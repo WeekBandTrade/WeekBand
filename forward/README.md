@@ -9,7 +9,7 @@ There are two records. They belong to two different methods and are never merged
 | Record | Method | Forecasts from the closes of | State |
 |--------|--------|------------------------------|-------|
 | `v2/` | the current script, `weekband_risk_tool.pine` | from 24 December 2026 (week of 28 December) | running |
-| the files directly in this folder | the previous script, `legacy/weekband_risk_tool_v1.pine` | 4 and 11 December 2026 | closed |
+| the files directly in this folder | the previous script, `legacy/weekband_risk_tool_v1.pine` | 4 and 11 December 2026 (scored) and 18 December 2026 (not scored) | closed |
 
 **Change of the published indicator.** Added on 19 December 2026. From this date the script `weekband_risk_tool.pine`
 computes the width of its ranges differently. Until then it used a linear model with two fixed factors, the same for
@@ -17,8 +17,8 @@ every symbol. Now it uses a volatility formula with published coefficients (Ande
 scaled on the last 500 finished five-day windows of the symbol itself. The horizon (5 trading days), the two
 ranges and their targets (68 % and 95 %) are the same.
 
-The first record ends with the week scored on 18 December 2026. None of its forecast files or results is
-changed. Its last forecast file, from the close of 18 December, had been published a few hours before the change. It
+The first record ends with the week up to the close of 18 December 2026, scored the day after. None of its forecast files
+or results is changed. Its last forecast file, from the close of 18 December, had been published a few hours before the change. It
 stays in this folder and is not scored into [results.csv](results.csv).
 
 Why the change: in our own test the earlier method's typical range was too narrow on ten of the largest US stocks and
@@ -182,7 +182,7 @@ Es gibt zwei Bilanzen. Sie gehören zu zwei verschiedenen Methoden und werden ni
 | Bilanz | Methode | Prognosen von den Schlusskursen am | Stand |
 |--------|---------|------------------------------------|-------|
 | `v2/` | das aktuelle Skript, `weekband_risk_tool.pine` | ab 24. Dezember 2026 (Woche vom 28. Dezember) | läuft |
-| die Dateien direkt in diesem Ordner | das vorherige Skript, `legacy/weekband_risk_tool_v1.pine` | 4. und 11. Dezember 2026 | abgeschlossen |
+| die Dateien direkt in diesem Ordner | das vorherige Skript, `legacy/weekband_risk_tool_v1.pine` | 4. und 11. Dezember 2026 (bewertet) und 18. Dezember 2026 (nicht bewertet) | abgeschlossen |
 
 **Änderung am veröffentlichten Indikator.** Ergänzt am 19. Dezember 2026. Ab diesem Datum berechnet das Skript
 `weekband_risk_tool.pine` die Breite seiner Bereiche anders. Bisher nutzte es ein lineares Modell mit zwei festen
@@ -190,7 +190,7 @@ Faktoren, für jedes Symbol dieselben. Jetzt nutzt es eine Volatilitätsformel m
 (Andersen, Bollerslev und Diebold, 2007), skaliert an den letzten 500 abgeschlossenen Fünf-Tage-Fenstern des Symbols
 selbst. Der Zeitraum (5 Handelstage), die beiden Bereiche und ihre Ziele (68 % und 95 %) bleiben gleich.
 
-Die erste Bilanz endet mit der Woche, die am 18. Dezember 2026 bewertet wurde. Keine ihrer Prognosedateien und keines
+Die erste Bilanz endet mit der Woche bis zum Schlusskurs am 18. Dezember 2026, bewertet am Tag danach. Keine ihrer Prognosedateien und keines
 ihrer Ergebnisse wird geändert. Ihre letzte Prognosedatei, vom Schlusskurs am 18. Dezember, war wenige Stunden vor der
 Änderung veröffentlicht worden. Sie bleibt in diesem Ordner und wird nicht in [results.csv](results.csv) bewertet.
 
