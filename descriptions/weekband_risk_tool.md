@@ -29,7 +29,7 @@ The traffic light, a pre-trade risk check, is held back until it passes our inte
 
 2. Scale. The script takes the last 500 five-day windows of your chart that have ended and divides each move by the forecast made for it. The multiple that held 68.27 % of those moves becomes the typical range, the one that held 95.45 % the wide range. Both are applied to today's forecast.
 
-So the ranges follow your chart's own history. No number is carried over from other symbols, and nothing has to be refitted. Both multiples are recalculated on every closed bar and use only windows that had ended by then.
+So the ranges follow your chart's own history. The multiples never come from other symbols, and nothing has to be refitted. Both multiples are recalculated on every closed bar and use only windows that had ended by then.
 
 The source code is open: every statement here about how the script calculates can be checked in the code, and the audit table shows how the bands did on your own symbol.
 
@@ -110,7 +110,7 @@ Die Ampel, ein Risiko-Check vor dem Trade, ist zurückgestellt, bis sie unseren 
 1. **Prognose.** Die Varianz eines Tages ist die quadrierte Bewegung über Nacht plus die Garman-Klass-Schätzung aus Eröffnung, Hoch, Tief und Schluss. Eine Regression auf den letzten Tag, die letzten 5 und die letzten 22 Tage prognostiziert die Volatilität der nächsten 5 Handelstage. Die Koeffizienten sind die veröffentlichten von Andersen, Bollerslev und Diebold (2007), «Roughing It Up», Review of Economics and Statistics 89(4), Tabelle 2B, dort an S&P-500-Futures geschätzt.
 2. **Skalierung.** Das Skript nimmt die letzten 500 abgeschlossenen Fünf-Tage-Fenster deines Charts und teilt jede Bewegung durch die Prognose, die für sie galt. Das Vielfache, das 68,27 % dieser Bewegungen hielt, ergibt den üblichen Bereich, das für 95,45 % den weiten. Beide werden auf die heutige Prognose angewendet.
 
-Die Bereiche folgen also der eigenen Geschichte deines Charts. Keine Zahl stammt von anderen Symbolen, und nichts muss neu angepasst werden. Beide Vielfachen werden auf jedem abgeschlossenen Balken neu berechnet und nutzen nur Fenster, die bis dahin zu Ende waren.
+Die Bereiche folgen also der eigenen Geschichte deines Charts. Die Vielfachen stammen nie von anderen Symbolen, und nichts muss neu angepasst werden. Beide Vielfachen werden auf jedem abgeschlossenen Balken neu berechnet und nutzen nur Fenster, die bis dahin zu Ende waren.
 
 Der Quellcode ist offen: Jede Aussage hier darüber, wie das Skript rechnet, lässt sich im Code nachprüfen, und die Prüftabelle zeigt, wie die Bänder bei deinem Symbol abgeschnitten haben.
 

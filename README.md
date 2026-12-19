@@ -18,7 +18,7 @@
 A volatility formula with published coefficients (Andersen, Bollerslev and Diebold, 2007) forecasts the size of the next
 5 trading days' move from the chart's own daily bars. The script then looks at the last 500 finished five-day windows of
 the same chart and asks how many times that forecast a range had to be wide to hold the target share of closes. That
-multiple is applied to today's forecast. The same is done on every chart, so no number is carried over from other symbols.
+multiple is applied to today's forecast. The same is done on every chart, and the multiples never come from other symbols.
 
 The ranges are built to hold about 68 % (typical) and about 95 % (wide) of the closes 5 trading days later. These are
 targets, not results. Results are in the forward record only.
