@@ -1,8 +1,11 @@
 """Checks of forward/score.py without network:  uv run --with pandas --with pytest pytest forward"""
 import math
+import os
+import sys
 from datetime import datetime
 
 import pandas as pd
+import pytest
 
 from score import NY, classify, due, score
 
@@ -54,3 +57,104 @@ def test_a_symbol_listed_twice_is_scored_once():
     f = pd.DataFrame({"symbol": ["NEW", "NEW"], "forecast_from": ["2026-12-04"] * 2, "forecast_date": ["2026-12-11"] * 2,
                       "typical_halfwidth_log": [float("nan")] * 2, "wide_halfwidth_log": [float("nan")] * 2})
     assert len(score(f, set(), datetime(2026, 12, 12, 9, tzinfo=NY), lambda *a: None)) == 1
+
+
+def _week(path, symbols, extra=None):
+    """A forecast file whose rows have no range (scored without prices) and are long due."""
+    pd.DataFrame({"symbol": symbols, "forecast_from": "2026-12-04", "forecast_date": "2026-12-11", "close": 1.0,
+                  "typical_halfwidth_log": float("nan"), "wide_halfwidth_log": float("nan"), **(extra or {})}
+                 ).to_csv(path, index=False)
+
+
+@pytest.fixture
+def tree(tmp_path, monkeypatch):
+    """forward/ in tmp_path/forward with an empty v2/ folder; score.py pointed at it."""
+    import score as s
+
+    top = tmp_path / "forward"
+    (top / "v2").mkdir(parents=True)
+    monkeypatch.setattr(s, "HERE", top)
+    return s, top
+
+
+def _run(s, monkeypatch, *args):
+    monkeypatch.setattr(sys, "argv", ["score.py", *args])
+    return s.main()
+
+
+def test_a_folder_scores_only_its_own_record(tree, monkeypatch):
+    s, top = tree
+    sub = top / "v2"
+    _week(top / "2026-12-04.csv", ["SPY"])
+    _week(sub / "2026-12-04.csv", ["SPY", "AAPL"])
+    assert _run(s, monkeypatch, "--strict", "v2") == 0
+    assert not (top / "results.csv").exists()
+    got = pd.read_csv(sub / "results.csv")
+    assert list(got.columns) == s.COLS and got["symbol"].tolist() == ["SPY", "AAPL"]
+    assert set(got["result"]) == {"no forecast"}
+    before = (sub / "results.csv").read_bytes()
+    assert _run(s, monkeypatch, "v2") == 0  # nothing new: appended rows only, never rewritten
+    assert (sub / "results.csv").read_bytes() == before
+
+
+def test_an_empty_folder_has_nothing_to_score(tree, monkeypatch):
+    s, _ = tree
+    assert _run(s, monkeypatch, "--strict", "v2") == 0
+
+
+@pytest.mark.parametrize("args", [[], ["--strict"]])
+def test_the_first_record_is_closed(tree, monkeypatch, args):
+    s, top = tree
+    _week(top / "2026-12-04.csv", ["SPY"])
+    with pytest.raises(SystemExit, match="closed on 2026-12-19"):
+        _run(s, monkeypatch, *args)
+    assert not (top / "results.csv").exists()
+
+
+@pytest.mark.parametrize("bad", ["nope", "..", ".", "", ".hidden", "a/b", "v2/", "/etc", "x y"])
+def test_the_folder_is_one_plain_existing_name(tree, monkeypatch, bad):
+    s, top = tree
+    (top / "a" / "b").mkdir(parents=True)
+    with pytest.raises(SystemExit, match="FOLDER"):
+        _run(s, monkeypatch, bad)
+
+
+def test_two_folders_are_refused(tree, monkeypatch):
+    s, _ = tree
+    with pytest.raises(SystemExit, match="at most one FOLDER"):
+        _run(s, monkeypatch, "v2", "v2")
+
+
+def test_a_linked_folder_is_refused(tree, tmp_path, monkeypatch):
+    s, top = tree
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    _week(outside / "2026-12-04.csv", ["SPY"])
+    (top / "linked").symlink_to(outside)
+    with pytest.raises(SystemExit, match="links are refused"):
+        _run(s, monkeypatch, "linked")
+    assert sorted(p.name for p in outside.iterdir()) == ["2026-12-04.csv"]
+
+
+@pytest.mark.parametrize("what", ["week-link", "results-link", "results-dangling", "week-dir", "week-fifo"])
+def test_links_and_odd_files_in_the_folder_are_refused_and_nothing_outside_is_touched(tree, tmp_path, monkeypatch, what):
+    s, top = tree
+    sub, outside = top / "v2", tmp_path / "outside"
+    outside.mkdir()
+    _week(outside / "2026-12-04.csv", ["SPY"])
+    if what == "week-link":
+        (sub / "2026-12-04.csv").symlink_to(outside / "2026-12-04.csv")
+    elif what == "week-dir":
+        (sub / "2026-12-04.csv").mkdir()
+    elif what == "week-fifo":
+        os.mkfifo(sub / "2026-12-04.csv")
+    else:
+        _week(sub / "2026-12-04.csv", ["SPY"])
+        if what == "results-link":
+            (outside / "results.csv").write_text(",".join(s.COLS) + "\n")
+        (sub / "results.csv").symlink_to(outside / "results.csv")
+    before = {p.name: p.read_bytes() for p in outside.iterdir()}
+    with pytest.raises(SystemExit, match="stopped"):
+        _run(s, monkeypatch, "--strict", "v2")
+    assert {p.name: p.read_bytes() for p in outside.iterdir()} == before
+    assert not (top / "results.csv").exists()

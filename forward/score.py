@@ -2,11 +2,11 @@
 # requires-python = ">=3.10"
 # dependencies = ["pandas", "yfinance"]
 # ///
-"""Score the WeekBand forward forecasts once their 5th session has closed, and append them to forward/results.csv.
+"""Score a WeekBand forward record once the 5th session of its forecasts has closed, and append to its results.csv.
 
-For every row of forward/YYYY-MM-DD.csv that is not in results.csv yet, the closes from forecast_from on are
-downloaded from Yahoo Finance (dividend- and split-adjusted, so the move includes a dividend paid in between, as in
-the indicator's own audit). close_date is the 5th session after forecast_from in that download: forecast_date, or a
+For every row of forward/FOLDER/YYYY-MM-DD.csv that is not in forward/FOLDER/results.csv yet, the closes from
+forecast_from on are downloaded from Yahoo Finance (dividend- and split-adjusted, so the move includes a dividend paid
+in between, as in the indicator's own audit). close_date is the 5th session after forecast_from in that download: forecast_date, or a
 later day if the exchange closed unexpectedly in between. A row is scored once close_date closed at least 2 hours ago
 (New York time). With move = ln(close on close_date / close on forecast_from):
 
@@ -18,14 +18,20 @@ later day if the exchange closed unexpectedly in between. A row is scored once c
 A tie counts as inside. Rows are only ever appended, never changed or removed. A symbol whose prices cannot be
 downloaded stays unscored and is tried again on the next run.
 
-    uv run forward/score.py [--strict]
+    uv run forward/score.py [--strict] v2
 
 --strict writes nothing and exits 1 if any due row lacks prices (the weekly job uses it: never a partial week).
+A row is judged by the half widths in its own file, so each record is scored against its own method. The folder is a
+single plain name inside forward/ (no path, no link); links and anything but regular files in it are refused, and
+nothing outside it is read or written. The first record, the files directly in forward/, was closed on 2026-12-19:
+without a folder the script stops, so a job that still runs the old method cannot add to it.
 """
 from __future__ import annotations
 
 import math
+import os
 import re
+import stat
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -34,7 +40,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-RESULTS = HERE / "results.csv"
+RESULTS = "results.csv"
 NY = ZoneInfo("America/New_York")
 HORIZON = 5
 COLS = ["forecast_from", "forecast_date", "close_date", "symbol", "close_from", "close_on_date", "move_log", "typical_halfwidth_log",
@@ -100,25 +106,85 @@ def score(forecasts: pd.DataFrame, done: set[tuple[str, str]], now: datetime, ge
     return pd.DataFrame(out, columns=COLS)
 
 
-def main() -> int:
-    strict = "--strict" in sys.argv[1:]  # write nothing unless every due row can be scored
-    weeks = sorted(p for p in HERE.glob("*.csv") if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.csv", p.name))
-    forecasts = pd.concat([pd.read_csv(p, dtype={"symbol": str}) for p in weeks], ignore_index=True)
-    old = pd.read_csv(RESULTS, dtype=str) if RESULTS.exists() else pd.DataFrame(columns=COLS)
+WEEK_FILE = re.compile(r"\d{4}-\d{2}-\d{2}\.csv")
+
+
+def _open(name: str, dir_fd: int, flags: int = os.O_RDONLY) -> int:
+    """A regular file in the folder, opened without following a link; a link (even a dangling one) or anything other
+    than a regular file raises OSError (O_NONBLOCK: a FIFO cannot make it wait)."""
+    fd = os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o644, dir_fd=dir_fd)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError(f"{name} is not a regular file")
+    return fd
+
+
+def main_folder(name: str, strict: bool) -> int:
+    """Score the record in forward/<name>/ into forward/<name>/results.csv; every file is opened relative to that
+    folder without following links."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
+        sys.exit(f"usage: score.py [--strict] FOLDER: FOLDER must be one plain folder name inside {HERE.name}/")
+    top = os.open(HERE, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        folder = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=top)
+    except OSError as exc:
+        sys.exit(f"usage: score.py [--strict] FOLDER: {HERE.name}/{name} is not a folder (links are refused): {exc}")
+    finally:
+        os.close(top)
+    try:
+        return _score_folder(name, folder, strict)
+    except OSError as exc:
+        sys.exit(f"{HERE.name}/{name}: {exc}: stopped")
+    finally:
+        os.close(folder)
+
+
+def _score_folder(name: str, folder: int, strict: bool) -> int:
+    weeks = sorted(n for n in os.listdir(folder) if WEEK_FILE.fullmatch(n))
+    if not weeks:
+        print("nothing to score yet")
+        return 0
+    frames = []
+    for n in weeks:
+        with os.fdopen(_open(n, folder)) as f:
+            frames.append(pd.read_csv(f, dtype={"symbol": str}))
+    try:
+        os.stat(RESULTS, dir_fd=folder, follow_symlinks=False)
+        exists = True
+    except FileNotFoundError:
+        exists = False
+    if exists:
+        with os.fdopen(_open(RESULTS, folder)) as f:
+            old = pd.read_csv(f, dtype=str)
+    else:
+        old = pd.DataFrame(columns=COLS)
     if list(old.columns) != COLS:
-        sys.exit(f"{RESULTS} has unexpected columns: not touching it")
+        sys.exit(f"{HERE.name}/{name}/{RESULTS} has unexpected columns: not touching it")
     missing: list[str] = []
-    new = score(forecasts, set(zip(old["forecast_from"], old["symbol"])), datetime.now(NY), missing=missing)
+    new = score(pd.concat(frames, ignore_index=True), set(zip(old["forecast_from"], old["symbol"])), datetime.now(NY),
+                missing=missing)
     if strict and missing:
         print(f"error: no prices for {', '.join(missing)}: nothing written", file=sys.stderr)
         return 1
     if new.empty:
         print("nothing to score yet")
         return 0
-    new.to_csv(RESULTS, mode="a", header=not RESULTS.exists(), index=False, float_format="%.6f")
+    fd = _open(RESULTS, folder, os.O_WRONLY | os.O_APPEND | (0 if exists else os.O_CREAT | os.O_EXCL))
+    with os.fdopen(fd, "a", newline="") as f:
+        new.to_csv(f, header=not exists, index=False, float_format="%.6f")
     print(new[["forecast_from", "symbol", "move_log", "result"]].to_string(index=False))
-    print(f"appended {len(new)} rows to {RESULTS.name}")
+    print(f"appended {len(new)} rows to {name}/{RESULTS}")
     return 0
+
+
+def main() -> int:
+    strict = "--strict" in sys.argv[1:]  # write nothing unless every due row can be scored
+    folder = [a for a in sys.argv[1:] if a != "--strict"]
+    if len(folder) > 1:
+        sys.exit("usage: score.py [--strict] FOLDER: at most one FOLDER")
+    if not folder:
+        sys.exit("the first record in forward/ was closed on 2026-12-19, nothing is added to it. Current record: score.py v2")
+    return main_folder(folder[0], strict)
 
 
 if __name__ == "__main__":
