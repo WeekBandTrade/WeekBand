@@ -70,11 +70,12 @@ repository's history, and we no longer use those figures.
 - **Other prices.** Both tests used Yahoo Finance daily bars. TradingView's data can differ, and the ranges with them.
 - **Earnings are not treated separately.** A move on a report can be much larger than the range.
 
-## WeekBand Lite and the previous script
+## WeekBand Lite and the previous scripts
 
-WeekBand Lite and `legacy/weekband_risk_tool_v1.pine` use the previous method: a linear model with two fixed factors, the same
-for every symbol. In the test on the first ten symbols, its typical range held fewer closes than its target. That is why
-the main script changed. The previous method's [forward record](forward/README.md) is closed.
+WeekBand Lite computes its ranges with the same code as the main script, so the tests above hold for both. Until
+20 December 2026 it used the previous method. That method is kept in `legacy/`: a linear model with two fixed factors, the
+same for every symbol. In the test on the first ten symbols, its typical range held fewer closes than its target. That is
+why the scripts changed. The previous method's [forward record](forward/README.md) is closed.
 
 ## A test that failed: the stop-probability table
 
