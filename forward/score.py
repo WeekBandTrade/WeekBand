@@ -6,9 +6,11 @@
 
 For every row of forward/FOLDER/YYYY-MM-DD.csv that is not in forward/FOLDER/results.csv yet, the closes from
 forecast_from on are downloaded from Yahoo Finance (dividend- and split-adjusted, so the move includes a dividend paid
-in between, as in the indicator's own audit). close_date is the 5th session after forecast_from in that download, counted
-over all its symbols: forecast_date, or a later day if the exchange closed unexpectedly in between. A row is scored once close_date closed at least 2 hours ago
-(New York time). With move = ln(close on close_date / close on forecast_from):
+in between, as in the indicator's own audit). close_date is the 5th session after forecast_from in the exchange's calendar:
+forecast_date, or a later day if the exchange closed unexpectedly in between. Such a day is added to CLOSED below by hand;
+until then a week in which no symbol has a quote for one of the five sessions waits, because missing quotes alone do not
+tell a closure from a hole in the price source. A row is scored once close_date closed at least 2 hours ago (New York
+time). With move = ln(close on close_date / close on forecast_from):
 
     inside typical   |move| <= typical_halfwidth_log
     inside wide      typical_halfwidth_log < |move| <= wide_halfwidth_log
@@ -39,10 +41,13 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from forecast import NYSECalendar
+
 HERE = Path(__file__).resolve().parent
 RESULTS = "results.csv"
 NY = ZoneInfo("America/New_York")
 HORIZON = 5
+CLOSED: list[str] = []  # full days the exchange closed unexpectedly, such as "2025-01-09": add one as soon as it happens
 COLS = ["forecast_from", "forecast_date", "close_date", "symbol", "close_from", "close_on_date", "move_log", "typical_halfwidth_log",
         "wide_halfwidth_log", "result", "scored_at"]
 
@@ -57,6 +62,13 @@ def due(forecast_date: str, now: datetime) -> bool:
     """True once the forecast_date session (16:00 New York) closed two hours ago."""
     close = datetime.fromisoformat(forecast_date).replace(hour=18, tzinfo=NY)
     return now >= close
+
+
+def next_sessions(start: str) -> list[str]:
+    """The HORIZON sessions after start: weekdays without the exchange's holidays and without CLOSED."""
+    days = pd.bdate_range(pd.Timestamp(start) + timedelta(days=1), periods=HORIZON + 10)
+    off = [*NYSECalendar().holidays(days[0], days[-1]), *pd.to_datetime(CLOSED)]
+    return [d.date().isoformat() for d in days[~days.isin(off)][:HORIZON]]
 
 
 def download(symbol: str, start: str, end: str) -> pd.Series:
@@ -78,33 +90,35 @@ def score(forecasts: pd.DataFrame, done: set[tuple[str, str]], now: datetime, ge
     Symbols left unscored for lack of prices are added to `missing`."""
     out = []
     for start, week in forecasts.groupby("forecast_from", sort=False):
-        rows = [r for r in week.itertuples(index=False)
-                if (start, r.symbol) not in done and due(r.forecast_date, now)]  # close_date is never before forecast_date
+        sessions = next_sessions(start)
+        day5 = sessions[-1]
+        if not due(day5, now):
+            continue
+        rows = [r for r in week.itertuples(index=False) if (start, r.symbol) not in done]
+        if not rows:
+            continue
         closes = {}
-        for r in rows:
+        for r in week.itertuples(index=False):  # the scored ones too: they show on which days there were quotes
             if math.isfinite(float(r.typical_halfwidth_log)):
                 c = get(r.symbol, start, (pd.Timestamp(r.forecast_date) + timedelta(days=10)).date().isoformat())
                 closes[r.symbol] = c[(c > 0) & (c < math.inf)]  # an empty or impossible quote is a missing one
-        # A day is a session if any symbol has a close: one symbol's missing quote then cannot shift its own 5th session.
-        # shortcut: needs the week's symbols in one run, as the weekly job does it (--strict)
-        sessions = sorted({d for c in closes.values() for d in c.index if d > start})
+        # One symbol may lack a session in between, all of them together may not: see the docstring.
+        gone = [d for d in sessions if closes and not any(d in c.index for c in closes.values())]
+        if gone and missing is not None:
+            missing.append(f"{gone[0]} for any symbol (if the exchange was closed, add the day to CLOSED in score.py)")
         for r in rows:
             if (start, r.symbol) in done:  # listed twice
                 continue
             hw1, hw2 = float(r.typical_halfwidth_log), float(r.wide_halfwidth_log)
             c0 = c1 = move = float("nan")
-            day5 = r.forecast_date
-            if r.symbol in closes:
-                c = closes[r.symbol]
-                day5 = sessions[HORIZON - 1] if len(sessions) >= HORIZON else None
-                if day5 and not due(day5, now):
-                    continue
-                if not day5 or start not in c.index or day5 not in c.index:
-                    print(f"warning: no closes for {r.symbol} from {start} to its 5th session yet: tried again next run",
-                          file=sys.stderr)
-                    if missing is not None:
-                        missing.append(f"{start} {r.symbol}")
-                    continue
+            c = closes.get(r.symbol)
+            if gone or day5 < r.forecast_date or (c is not None and not {start, day5} <= set(c.index)):
+                print(f"warning: no closes for {r.symbol} from {start} to its 5th session yet: tried again next run",
+                      file=sys.stderr)
+                if missing is not None:
+                    missing.append(f"{start} {r.symbol}")
+                continue
+            if c is not None:
                 c0, c1 = float(c[start]), float(c[day5])
                 move = math.log(c1 / c0)
             done.add((start, r.symbol))

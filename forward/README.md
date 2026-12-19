@@ -48,7 +48,9 @@ different price for a day, the range differs a little too.
 **How it is scored.** [score.py](score.py) runs after the 5th session (`uv run forward/score.py v2`) and appends one row
 per forecast to `v2/results.csv`, always against the ranges in that forecast's own file. The move is the change from the
 first close to the close on the 5th trading day after it (`close_date`: `forecast_date`, or later if the exchange closed
-unexpectedly), on dividend-adjusted prices, so a dividend paid in between counts as part of the move.
+unexpectedly), on dividend-adjusted prices, so a dividend paid in between counts as part of the move. Note of 20 December
+2026: such a closure counts once its day is listed in score.py (`CLOSED`). Until then that week is not scored, because
+missing quotes alone do not tell a closure from a gap at the price source.
 
 | Result | Meaning |
 |--------|---------|
@@ -223,7 +225,9 @@ von TradingView: Wo die beiden Quellen für einen Tag verschiedene Kurse melden,
 Prognose eine Zeile an `v2/results.csv` an, immer gemessen an den Bereichen in der Datei dieser Prognose. Die Bewegung
 ist die Veränderung vom ersten Schlusskurs zum Schlusskurs am 5. Handelstag danach (`close_date`: `forecast_date`, oder
 später, falls die Börse unerwartet geschlossen war), auf dividendenbereinigten Kursen; eine Dividende dazwischen zählt
-also zur Bewegung.
+also zur Bewegung. Notiz vom 20. Dezember
+2026: Eine solche Schliessung zählt, sobald ihr Tag in score.py eingetragen ist (`CLOSED`). Bis dahin wird die Woche nicht
+bewertet, denn fehlende Kurse allein unterscheiden eine Schliessung nicht von einer Lücke bei der Kursquelle.
 
 | Ergebnis | Bedeutung |
 |----------|-----------|

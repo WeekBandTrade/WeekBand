@@ -43,7 +43,8 @@ def test_score_skips_done_rows_and_rows_without_prices():
     assert score(f, set(), datetime(2026, 12, 11, 12, tzinfo=NY), get).empty  # not due yet
 
 
-def test_an_unplanned_closure_moves_the_close_date():
+def test_an_unplanned_closure_moves_the_close_date(monkeypatch):
+    monkeypatch.setattr("score.CLOSED", ["2026-12-09"])
     f = pd.DataFrame({"symbol": ["AAPL"], "forecast_from": ["2026-12-04"], "forecast_date": ["2026-12-11"],
                       "typical_halfwidth_log": [0.03], "wide_halfwidth_log": [0.07]})
     days = ["2026-12-04", "2026-12-07", "2026-12-08", "2026-12-10", "2026-12-11", "2026-12-14"]  # closed on Dec 9
@@ -51,6 +52,54 @@ def test_an_unplanned_closure_moves_the_close_date():
     assert score(f, set(), datetime(2026, 12, 12, 9, tzinfo=NY), lambda *a: prices).empty  # Dec 14 not closed yet
     out = score(f, set(), datetime(2026, 12, 14, 18, tzinfo=NY), lambda *a: prices)
     assert out.loc[0, "close_date"] == "2026-12-14" and out.loc[0, "result"] == "inside typical"
+
+
+def test_a_closure_counts_only_once_it_is_listed(monkeypatch):
+    """9 January 2025, a day of mourning. Missing quotes look the same whether the exchange was closed or the price source has a hole, so the
+    week waits until the day is in CLOSED. Then the 5th session is the 13th, and on the weekend before it the row is not due yet: the weekly
+    job, which is all or nothing, can write the new week's forecasts."""
+    f = pd.DataFrame({"symbol": ["AAPL", "SPY", "YOUNG"], "forecast_from": ["2025-01-03"] * 3, "forecast_date": ["2025-01-10"] * 3,
+                      "typical_halfwidth_log": [0.03, 0.03, math.nan], "wide_halfwidth_log": [0.07, 0.07, math.nan]})
+    days = ["2025-01-03", "2025-01-06", "2025-01-07", "2025-01-08", "2025-01-10", "2025-01-13"]
+    full = pd.Series([100.0, 1, 1, 1, 1, 101.0], index=days)
+    saturday, next_saturday = datetime(2025, 1, 11, 2, tzinfo=NY), datetime(2025, 1, 18, 2, tzinfo=NY)
+    for now in (saturday, datetime(2025, 1, 13, 6, tzinfo=NY), next_saturday):
+        missing = []
+        assert score(f, set(), now, lambda *a: full, missing).empty and missing[0].startswith("2025-01-09 for any symbol") and len(missing) == 4
+    monkeypatch.setattr("score.CLOSED", ["2025-01-09"])
+    missing = []
+    assert score(f, set(), saturday, lambda *a: full.iloc[:5], missing).empty and missing == []
+    out = score(f, set(), next_saturday, lambda *a: full, missing)
+    assert set(out["close_date"]) == {"2025-01-13"} and len(out) == 3 and missing == []
+
+
+def test_a_session_every_symbol_lacks_is_not_skipped():
+    """24 December 2026 closes early and counts. Without its bar the 29th would look like the 5th session."""
+    f = pd.DataFrame({"symbol": ["SPY"], "forecast_from": ["2026-12-18"], "forecast_date": ["2026-12-28"],
+                      "typical_halfwidth_log": [0.03], "wide_halfwidth_log": [0.07]})
+    days = ["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28", "2026-12-29"]
+    full, now, missing = pd.Series(range(100, 107), index=days, dtype=float), datetime(2027, 1, 2, 2, tzinfo=NY), []
+    assert score(f, set(), now, lambda *a: full.drop("2026-12-24"), missing).empty and missing[0].startswith("2026-12-24 for any")
+    assert score(f, set(), now, lambda *a: full)["close_on_date"].tolist() == [105.0]
+
+
+def test_a_retry_after_a_partial_run_still_sees_the_other_symbols():
+    """SPY was scored without --strict. AAPL has both ends but no quote for one day in between: SPY's shows that the exchange was open."""
+    f = pd.DataFrame({"symbol": ["AAPL", "SPY"], "forecast_from": ["2026-12-04"] * 2, "forecast_date": ["2026-12-11"] * 2,
+                      "typical_halfwidth_log": [0.03, 0.02], "wide_halfwidth_log": [0.07, 0.05]})
+    days = ["2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]
+    full = pd.Series([100.0, 1, 1, 1, 1, 101.0], index=days)
+    out = score(f, {("2026-12-04", "SPY")}, datetime(2026, 12, 12, 9, tzinfo=NY), lambda sym, *a: full if sym == "SPY" else full.drop("2026-12-08"), missing := [])
+    assert out["symbol"].tolist() == ["AAPL"] and out.loc[0, "close_date"] == "2026-12-11" and not missing
+
+
+def test_a_quote_on_a_holiday_does_not_count():
+    """A bar on 25 December, when the exchange is closed, must not make the 25th the 5th session."""
+    f = pd.DataFrame({"symbol": ["SPY"], "forecast_from": ["2026-12-18"], "forecast_date": ["2026-12-28"],
+                      "typical_halfwidth_log": [0.03], "wide_halfwidth_log": [0.07]})
+    days = ["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-28"]
+    out = score(f, set(), datetime(2027, 1, 2, 9, tzinfo=NY), lambda *a: pd.Series(range(100, 107), index=days, dtype=float))
+    assert out["close_date"].tolist() == ["2026-12-28"] and out["close_on_date"].tolist() == [106.0]
 
 
 @pytest.mark.parametrize("quote", [None, float("nan"), 0.0])
