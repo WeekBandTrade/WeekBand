@@ -64,7 +64,7 @@ Language: the Simple view can be switched to German. Every German text is the tr
 [*]Data requests: SPY and the chart's symbol without lookahead; the VIX with lookahead and an offset of at least one bar, which returns finished VIX days only.
 [*]Standard daily charts only; elsewhere it shows a note and calculates nothing.
 [*]Tested are daily charts of US-listed stocks and of SPY, QQQ and IWM. On everything else (other ETFs, crypto, forex, non-US stocks, futures, indices) the model still calculates wherever it has its inputs, and the script shows "Not tested on this symbol" with its numbers, without status colours: no background colour, and its warnings in grey. Treat them as untested. Crypto gets a note of its own: it trades every day, so 5 daily bars are not a trading week. No volume, no forecast.
-[*]Earnings are flagged, not modelled: a move on a report can be much larger than the ranges. The flag looks 8 calendar days ahead and uses the date known today. ETFs have no date.
+[*]Earnings are flagged, not modelled: a move on a report can be much larger than the ranges. The flag looks to the day after the fifth trading day and uses the date known today. ETFs have no date.
 [*]Gaps: a stop can be filled worse than its price.
 [*]The last 1,500 daily bars are calculated. A symbol needs 200 daily bars before the first forecast.
 [*]Model and audit table use dividend-adjusted prices whatever the chart's setting; the lines are drawn on the chart's prices.
@@ -115,7 +115,7 @@ Eine Tabelle mit Stopp-Wahrscheinlichkeiten wurde mit vorher festgelegten Kriter
 - Nur abgeschlossene Tagesbalken. Aus dem laufenden Balken wird nichts berechnet, und kein Wert ändert sich, nachdem sein Balken geschlossen hat. Bei unserer Prüfung bestätigte TradingView einen Tagesbalken erst einige Zeit nach Börsenschluss; die Werte eines Tages können deshalb verspätet erscheinen.
 - Nur gewöhnliche Tagescharts; sonst zeigt es einen Hinweis und rechnet nichts.
 - Getestet sind Tagescharts von in den USA kotierten Aktien sowie von SPY, QQQ und IWM. Bei allem anderen (andere ETFs, Krypto, Forex, Nicht-US-Aktien, Futures, Indizes) rechnet das Modell weiter, wo es seine Eingaben hat, und das Skript zeigt «Auf diesem Symbol nicht getestet» und seine Zahlen, aber ohne Statusfarben: keine Hintergrundfarbe, und seine Warnungen in Grau. Behandle sie als ungetestet. Krypto bekommt einen eigenen Hinweis: Es wird jeden Tag gehandelt, 5 Tagesbalken sind also keine Handelswoche. Ohne Volumen keine Prognose.
-- Quartalszahlen werden markiert, nicht eingerechnet: Die Bewegung kann dann viel grösser sein als die Bereiche. Die Markierung schaut 8 Kalendertage voraus und nutzt den heute bekannten Termin. ETFs haben keinen.
+- Quartalszahlen werden markiert, nicht eingerechnet: Die Bewegung kann dann viel grösser sein als die Bereiche. Die Markierung schaut bis zum Tag nach dem fünften Handelstag und nutzt den heute bekannten Termin. ETFs haben keinen.
 - Kurslücken: Ein Stopp kann schlechter ausgeführt werden als sein Preis.
 - Berechnet werden die letzten 1'500 Tagesbalken. Ein Symbol braucht 200 Tagesbalken bis zur ersten Prognose.
 - Modell und Prüftabelle rechnen mit dividendenbereinigten Kursen, unabhängig von der Einstellung des Charts; die Linien liegen auf den Kursen des Charts.

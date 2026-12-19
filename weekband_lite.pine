@@ -6,10 +6,13 @@
 // different ranges. The forward record of the current method (forward/v2) does not cover Lite.
 // WeekBand Lite: the bands, the 5-day projection, the volatility regime, the earnings warning, the
 // band audit and the Simple view of WeekBand Risk Tool (its pre-trade check is held back), and nothing else (no position size and no stop line on
-// the chart, no table of numbers, no watchlist, no alerts). The model code between "helpers" and "chart" is that of
+// the chart, no table of numbers, no watchlist, no alerts). The model code from "helpers" to "band audit" is that of
 // legacy/weekband_risk_tool_v1.pine, line for line.
 // A risk tool, not a signal: it shows how far the price has typically moved in 5 trading days. It never says when to
 // enter or leave a trade. Daily bars only; every value comes from confirmed (closed) bars (no repaint).
+// 2026-12-20, display only, no band value changes: "out of date" and the end date of the ranges know US market holidays,
+// the earnings warning reaches the 5th trading day in a holiday week, and between the close and the moment TradingView
+// confirms the daily bar the script no longer says "out of date".
 // calc_bars_count: only the last 1500 daily bars (about 6 years) are calculated. TradingView runs a script over the
 // whole listing history (11,580 bars for AAPL, 20,062 for SPX), which went over the Basic plan's calculation time.
 // 1500 = 200 bars until every input exists + the 756-forecast regime window + more than two years in which the
@@ -116,7 +119,7 @@ tx(string k) =>
         "range2" => isDe ? "Weiter Bereich des Schlusskurses am {0}" : "Wide range of the close on {0}"
         "from_to" => isDe ? "{0} bis {1}" : "{0} to {1}"
         "range_line" => isDe ? "Üblicher Bereich des Schlusskurses am {0}: {1} bis {2}" : "Typical range of the close on {0}: {1} to {2}"
-        "range_tip" => isDe ? "Wo der Schlusskurs 5 Handelstage nach dem letzten Schlusskurs üblicherweise liegt. Nicht, wie weit sich der Kurs unterwegs bewegen kann: Innerhalb der 5 Tage erreicht er eine Grenze öfter, als er ausserhalb schliesst. Feiertage kennt das Skript nicht: In einer Woche mit Feiertag enden die 5 Tage einen Handelstag später." : "Where the close 5 trading days after the last close usually lands. Not how far the price can move on the way: within the 5 days it reaches an edge more often than it closes outside. The script does not know market holidays: in a week with a holiday the 5 days end one trading day later."
+        "range_tip" => isDe ? "Wo der Schlusskurs 5 Handelstage nach dem letzten Schlusskurs üblicherweise liegt. Nicht, wie weit sich der Kurs unterwegs bewegen kann: Innerhalb der 5 Tage erreicht er eine Grenze öfter, als er ausserhalb schliesst. Bei US-Aktien und US-ETFs lässt das Datum die geplanten Börsenfeiertage aus. Für andere Märkte kennt das Skript sie nicht, dort kann das Datum zu früh sein." : "Where the close 5 trading days after the last close usually lands. Not how far the price can move on the way: within the 5 days it reaches an edge more often than it closes outside. For US stocks and ETFs the date leaves out the planned market holidays. For other markets the script does not know them, so there the date can be too early."
         "swings_now" => isDe ? "Erwartete Schwankung im {0}-Jahres-Vergleich" : "Expected swings vs. the last {0} years"
         "swings_now_1" => isDe ? "Erwartete Schwankung im Vergleich zum letzten Jahr" : "Expected swings vs. the last year"
         "reg_low" => isDe ? "tiefer als normal" : "lower than normal"
@@ -284,8 +287,9 @@ ownAdj() =>
 // follow the chart's ADJ setting)
 spyTicker = ticker.modify(spySym, adjustment = adjustment.dividends)
 // usDay1/2/6: the US trading days 1, 2 and 6 before SPY's bar, the days the model's three VIX inputs are read on
-// usLast: the open of SPY's newest daily bar, whatever the chart's own newest bar is (for the skipped-session check)
-[spyRet1, spyRet5, spyRet20, usDay1, usDay2, usDay6, usLast] = request.security(spyTicker, "D", [math.log(close / close[1]), math.log(close / close[5]), math.log(close / close[20]), time_tradingday[1], time_tradingday[2], time_tradingday[6], last_bar_time], lookahead = barmerge.lookahead_off)
+// usLast: the open of SPY's newest daily bar, whatever the chart's own newest bar is; usAhead: how many bars SPY has after
+// this one (both for the skipped-session check)
+[spyRet1, spyRet5, spyRet20, usDay1, usDay2, usDay6, usLast, usAhead] = request.security(spyTicker, "D", [math.log(close / close[1]), math.log(close / close[5]), math.log(close / close[20]), time_tradingday[1], time_tradingday[2], time_tradingday[6], last_bar_time, last_bar_index - bar_index], lookahead = barmerge.lookahead_off)
 // VIX of the previous day (VIX settles after the close). The VIX day ends after the stock's, so lookahead_off
 // gives the day before on history and the still-trading VIX on a live bar. lookahead_on with offsets [1] or
 // older reads only finished VIX days: the same value on history and live. The last 10 finished VIX days, oldest first:
@@ -439,6 +443,48 @@ drawAudit() =>
     if showAudit and isDaily
         audTbl.cell(0, 7, " ", text_size = size.normal)
 
+// ---------------------------------------------------------------- trading days ahead
+// The bar's own day plus 5 trading days, for the dates on screen and the earnings warning only: no forecast, no band and no audit number reads
+// this. US-listed stocks, ADRs and funds: Monday to Friday without the planned full-day holidays of the New York exchanges, by their rules. An unplanned
+// closure (storm, day of mourning) has no rule: the date is then one trading day early. Other exchanges: 7 calendar days; crypto: 5.
+const int DAY_MS = 86400000
+usListed = syminfo.country == "US" and (syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "dr")   // dr: ADRs
+// A holiday with a fixed date: on a Saturday the Friday before is free, on a Sunday the Monday after (not across New Year: 31 December is a session)
+fixedDay(int d, int w, int day) => d == day or (w == dayofweek.friday and d == day - 1) or (w == dayofweek.monday and d == day + 1)
+usHoliday(int t) =>
+    y = year(t, "UTC")
+    m = month(t, "UTC")
+    d = dayofmonth(t, "UTC")
+    w = dayofweek(t, "UTC")
+    mon = w == dayofweek.monday
+    e = (19 * (y % 19) + 24) % 30   // Easter Sunday is 22 March + e + f (Gauss; right for 1982 to 2048)
+    f = (2 * (y % 4) + 4 * (y % 7) + 6 * e + 5) % 7
+    switch
+        m == 1 => fixedDay(d, w, 1) or (mon and d >= 15 and d <= 21)                        // New Year, Martin Luther King
+        m == 2 => mon and d >= 15 and d <= 21                                               // Presidents
+        m == 3 or m == 4 => (m - 3) * 31 + d == 20 + e + f                                  // Good Friday
+        m == 5 => mon and d >= 25                                                           // Memorial Day
+        m == 6 => y >= 2022 and fixedDay(d, w, 19)                                          // Juneteenth
+        m == 7 => fixedDay(d, w, 4)                                                         // Independence Day
+        m == 9 => mon and d <= 7                                                            // Labor Day
+        m == 11 => w == dayofweek.thursday and d >= 22 and d <= 28                          // Thanksgiving
+        m == 12 => fixedDay(d, w, 25)                                                       // Christmas
+        => false
+fiveAhead(int t, bool us) =>
+    int day = t
+    if us
+        int left = na(t) ? 0 : H
+        while left > 0
+            day += DAY_MS
+            w = dayofweek(day, "UTC")
+            if w != dayofweek.saturday and w != dayofweek.sunday and not usHoliday(day)
+                left -= 1
+    else
+        day += (syminfo.type == "crypto" ? 5 : 7) * DAY_MS
+    day
+// A report between the bar and the end of its 5th trading day (may flag a 6th session). The 15 days only spare the count on most bars
+earnWithin(int e, int t, bool us) => not na(e) and e >= t and e <= t + 15 * DAY_MS and e <= fiveAhead(t, us) + DAY_MS
+
 // ---------------------------------------------------------------- risk inputs of the pre-trade check (lines of the full script's sizer)
 isLong = direction == "Long"
 fxRaw = request.currency_rate(accCcy, syminfo.currency, ignore_invalid_currency = true)
@@ -448,8 +494,7 @@ sizeOf(float perUnit, float rate) => account * riskPct / 100 * rate / (perUnit *
 // Earnings: request.earnings() gives reported figures only (past reports), so the next date comes from
 // earnings.future_time, the expected time of the next report (na if the data vendor has none)
 nextEarn = earnings.future_time
-EARN_MS = 8 * 86400000   // 8 calendar days after the bar's open: the next 5 trading days even across one holiday (may flag a 6th session)
-earnSoon = isDaily and barstate.isconfirmed and not na(nextEarn) and nextEarn >= time and nextEarn <= time + EARN_MS
+earnSoon = isDaily and barstate.isconfirmed and earnWithin(nextEarn, time, usListed)
 // An info note, never part of the check's verdict. A single stock without a date says so in grey; funds and crypto report nothing
 earnUnknown = syminfo.type == "stock" and na(nextEarn)
 
@@ -515,17 +560,17 @@ earnCol = lastEarnSoon or not earnUnknown ? color.white : color.gray
 
 // ---------------------------------------------------------------- skipped sessions
 // A thinly traded stock prints no bar on a day without a trade, so its newest bar, forecast included, can be days
-// old while the market has moved on. SPY's newest bar (usLast) is the US calendar, holidays included: it counts as
-// closed 6.5 hours after its open. While it is still trading, the last closed session is SPY's day before (known on
-// a chart that has today's bar), else the weekday before.
-// US-listed stocks and funds only: other exchanges and crypto keep calendars of their own, which Pine cannot read.
-// shortcut: that weekday can be a holiday, so in the session after a holiday a stock without a trade yet today reads out of date until its first trade; use the exchange's calendar once Pine exposes one.
+// old while the market has moved on. SPY's bars are the US calendar, holidays included. On a chart that has SPY's newest
+// day too, only the session before it can be missing: TradingView confirms a daily bar some time after the close, and
+// until then that day's forecast does not exist yet. On a chart without it, SPY's newest bar (usLast) counts as closed
+// 6.5 hours after its open. While it is still trading SPY's own count decides: with more than one SPY bar after this
+// chart's last one (usAhead) a finished session was skipped, with one it was not, whatever holidays lie between.
+// US-listed stocks, ADRs and funds only: other exchanges and crypto keep calendars of their own, which Pine cannot read.
 // shortcut: an early close (13:00) counts as closed only at 16:00, so a skipped half day shows three hours late.
-const int DAY_MS = 86400000
 const int US_SESSION_MS = 23400000
 dayOf(int t) => t - t % DAY_MS
-usDone = timenow >= usLast + US_SESSION_MS ? dayOf(usLast) : time_tradingday == dayOf(usLast) ? usDay1 : dayOf(usLast) - (dayofweek(usLast, "UTC") == dayofweek.monday ? 3 : 1) * DAY_MS
-fcSkipped = barstate.islast and isDaily and syminfo.country == "US" and (syminfo.type == "stock" or syminfo.type == "fund") and not na(lastTime) and not na(usDone) and dayOf(lastTime) < usDone
+usDone = time_tradingday == dayOf(usLast) ? usDay1 : timenow >= usLast + US_SESSION_MS ? dayOf(usLast) : usAhead > 1 ? dayOf(usLast) - DAY_MS : time_tradingday
+fcSkipped = barstate.islast and isDaily and usListed and not na(lastTime) and not na(usDone) and dayOf(lastTime) < usDone
 
 // ---------------------------------------------------------------- pre-trade check (held back, see CHECK_ON)
 // Judges four things and nothing else (external review, 2026-12-06): the forecast is current, the symbol is directly
@@ -584,9 +629,8 @@ chkLight = switch chkWhy
     "risk_too_high" => "red"
     "too_expensive" => "red"
     => "grey"
-// The day 5 trading days after the last close, counted Monday to Friday (crypto: every day). Pine knows no exchange
-// holidays, so in a holiday week the date is one trading day early (the row's tooltip says so).
-endTime = lastTime + (isCrypto ? 5 : 7) * 86400000
+// The day 5 trading days after the last close
+endTime = barstate.islast ? fiveAhead(lastTime, usListed) : na
 unitWord(float q) => isCrypto ? syminfo.basecurrency : tx("unit_" + (syminfo.type == "stock" or syminfo.type == "fund" ? syminfo.type : "other") + (q == 1 ? "_1" : ""))
 // The size line of every view: the quantity, what it costs and what it loses at the stop. It never reads "at most 0"
 // and never names a size the account cannot pay for; a size cut by the account says so in plain words

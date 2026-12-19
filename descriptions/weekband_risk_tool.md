@@ -68,15 +68,15 @@ Language: the Simple view can be switched to German. Every German text is the tr
 [b]Limits[/b]
 
 [list]
-[*]Closed daily bars only. Nothing is calculated from the bar that is still trading, and no value changes after its bar has closed. When we checked, TradingView confirmed a daily bar some time after the close and before the next open, so a day's values can appear late. Until then the script shows the previous day's values with their date.
+[*]Closed daily bars only. Nothing is calculated from the bar that is still trading, and no range changes after its bar has closed. When we checked, TradingView confirmed a daily bar some time after the close and before the next open, so a day's values can appear late. Until then the script shows the previous day's values with their date.
 [*]Data requests: the chart's symbol, the watchlist's symbols and SPY (only as the US trading calendar) are requested without lookahead.
 [*]Standard daily charts only. On other timeframes and on Heikin Ashi, Renko and similar charts it shows a note and calculates nothing.
 [*]Markets. Tested are daily charts of SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META and TSLA. On everything else the method still calculates, and the script shows "Not tested on this symbol" with its numbers, without status colours: no background colour, and the warnings in grey. Crypto gets a note of its own: it trades every day, so 5 daily bars are not a trading week.
-[*]Earnings are flagged, not modelled. The ranges know nothing about a report and a move on earnings can be much larger. The flag looks 8 calendar days ahead from the last closed bar: it can include a sixth session, and with two holidays in the window it can miss the fifth. ETFs have no date. The date is the one known today; past bars do not show what was known then.
+[*]Earnings are flagged, not modelled. The ranges know nothing about a report and a move on earnings can be much larger. The flag looks from the last closed bar to the day after the fifth trading day, so it can include a sixth session. ETFs have no date. The date is the one known today; past bars do not show what was known then.
 [*]Gaps. A stop can be filled worse than its price, so the loss can be larger than the risk you set.
 [*]The script calculates the last 1,500 daily bars. A higher "Calculated bars" setting adds nothing. A symbol needs 527 daily bars before the first range; until then the script says "Calibrating". The comparison with its own past needs 252 forecasts.
 [*]Dividends. The forecast, the multiples and the audit table use dividend-adjusted prices whatever your chart's setting is. The lines are drawn on the prices your chart shows. On an unadjusted chart a candle can cross a band on an ex-dividend day without the table counting it.
-[*]In a week with a market holiday the end date of the ranges is one trading day early.
+[*]The end date of the ranges leaves out the planned US market holidays for US stocks and ETFs. An unplanned closure makes it one trading day early, and for other markets the script does not know the holidays.
 [*]TradingView's data differ from those of the test, so the values on your chart can differ from the tested ones. Past coverage does not guarantee future coverage.
 [/list]
 
@@ -140,14 +140,15 @@ Alarme auf «Einmal pro Balkenschluss» stellen.
 
 ### Grenzen
 
-- Nur abgeschlossene Tagesbalken. Aus dem laufenden Balken wird nichts berechnet, und kein Wert ändert sich, nachdem sein Balken geschlossen hat. Bei unserer Prüfung bestätigte TradingView einen Tagesbalken erst einige Zeit nach Börsenschluss und vor der nächsten Eröffnung; die Werte eines Tages können deshalb verspätet erscheinen. Bis dahin zeigt das Skript die Werte des Vortags mit Datum.
+- Nur abgeschlossene Tagesbalken. Aus dem laufenden Balken wird nichts berechnet, und kein Bereich ändert sich, nachdem sein Balken geschlossen hat. Bei unserer Prüfung bestätigte TradingView einen Tagesbalken erst einige Zeit nach Börsenschluss und vor der nächsten Eröffnung; die Werte eines Tages können deshalb verspätet erscheinen. Bis dahin zeigt das Skript die Werte des Vortags mit Datum.
+- Daten: Das Symbol des Charts, die Symbole der Watchlist und SPY (nur als US-Handelskalender) werden ohne Vorausblick (lookahead) abgerufen.
 - Nur gewöhnliche Tagescharts. In anderen Zeiteinheiten und auf Heikin Ashi, Renko und ähnlichen Charts zeigt es einen Hinweis und rechnet nichts.
 - Märkte. Getestet sind Tagescharts von SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META und TSLA. Bei allem anderen rechnet die Methode weiter, und das Skript zeigt «Auf diesem Symbol nicht getestet» und seine Zahlen, aber ohne Statusfarben: keine Hintergrundfarbe, und die Warnungen in Grau. Krypto bekommt einen eigenen Hinweis: Es wird jeden Tag gehandelt, 5 Tagesbalken sind also keine Handelswoche.
-- Quartalszahlen werden markiert, nicht eingerechnet. Die Bereiche wissen nichts von einem Bericht, und die Bewegung kann dann viel grösser sein. Die Markierung schaut ab dem letzten abgeschlossenen Balken 8 Kalendertage voraus: Sie kann einen sechsten Handelstag erfassen und bei zwei Feiertagen im Fenster den fünften verpassen. ETFs haben keinen Termin. Der Termin ist der heute bekannte; vergangene Balken zeigen nicht, was damals bekannt war.
+- Quartalszahlen werden markiert, nicht eingerechnet. Die Bereiche wissen nichts von einem Bericht, und die Bewegung kann dann viel grösser sein. Die Markierung schaut vom letzten abgeschlossenen Balken bis zum Tag nach dem fünften Handelstag, kann also einen sechsten Handelstag erfassen. ETFs haben keinen Termin. Der Termin ist der heute bekannte; vergangene Balken zeigen nicht, was damals bekannt war.
 - Kurslücken. Ein Stopp kann schlechter ausgeführt werden als sein Preis, der Verlust also grösser sein als das eingestellte Risiko.
 - Das Skript berechnet die letzten 1'500 Tagesbalken. Ein höherer Wert bei «Calculated bars» bringt nichts. Ein Symbol braucht 527 Tagesbalken bis zum ersten Bereich; bis dahin zeigt das Skript «Kalibriert noch». Der Vergleich mit der eigenen Vergangenheit braucht 252 Prognosen.
 - Dividenden. Prognose, Vielfache und Prüftabelle rechnen mit dividendenbereinigten Kursen, unabhängig von der Einstellung des Charts. Die Linien liegen auf den Kursen, die dein Chart zeigt. In einem unbereinigten Chart kann eine Kerze an einem Ex-Dividenden-Tag ein Band kreuzen, ohne dass die Tabelle es zählt.
-- In einer Woche mit Börsenfeiertag liegt das Enddatum der Bereiche einen Handelstag zu früh.
+- Das Enddatum der Bereiche lässt bei US-Aktien und US-ETFs die geplanten Börsenfeiertage aus. Nach einer ungeplanten Schliessung liegt es einen Handelstag zu früh, und für andere Märkte kennt das Skript die Feiertage nicht.
 - Die Daten von TradingView weichen von denen des Tests ab; die Werte in deinem Chart können deshalb von den getesteten abweichen. Vergangene Abdeckung garantiert keine künftige.
 
 Nur zur Information und Bildung. Keine Anlageberatung und keine Empfehlung, etwas zu kaufen oder zu verkaufen. Das Skript misst vergangene Kursspannen. Beim Handeln kann mehr verloren gehen als der Abstand zum Stopp. Für deine Entscheidungen und Positionsgrössen bist du selbst verantwortlich.
