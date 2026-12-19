@@ -78,8 +78,8 @@ The list does not change. If it ever has to, the change gets a dated note in tha
 - `wide_low` to `wide_high`: the wide range.
 
 The numbers come from the same calculation as the WeekBand indicators had on a daily chart until 19 December 2026, on
-Yahoo Finance prices. The chart uses TradingView's prices, so a range can differ from the chart by a few cents (on 4 December 2026 by less than
-0.01 % of the price). The file is committed before the next week's first session; the commit time shows that. A forecast file is never edited after it is published.
+Yahoo Finance prices. The chart uses TradingView's prices, so a range can differ from the chart by a few cents (on 4
+December 2026 by less than 0.01 % of the price). The file is committed before the next week's first session; the commit time shows that. A forecast file is never edited after it is published.
 
 **How it is scored.** [score.py](score.py) ran after the 5th session and appended one row
 per forecast to [results.csv](results.csv). The move is the change from the Friday close to the close on the
@@ -265,7 +265,8 @@ datierte Notiz dazu.
 - `wide_low` bis `wide_high`: der weite Bereich.
 
 Die Zahlen stammen aus derselben Berechnung, die die WeekBand-Indikatoren bis zum 19. Dezember 2026 auf einem Tageschart
-nutzten, mit Kursen von Yahoo Finance. Der Chart rechnet mit den Kursen von TradingView, ein Bereich kann daher um ein paar Cent vom Chart abweichen
+nutzten, mit Kursen von Yahoo Finance. Der Chart rechnet mit den Kursen von TradingView, ein Bereich kann daher um ein
+paar Cent vom Chart abweichen
 (am 4. Dezember 2026 um weniger als 0,01 % des Kurses). Die Datei wird vor dem ersten Handelstag der neuen Woche
 eingecheckt; die Commit-Zeit belegt das. Eine veröffentlichte Prognosedatei wird
 nie mehr geändert.
