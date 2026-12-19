@@ -110,3 +110,31 @@ def test_an_existing_week_is_never_rewritten(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="never rewritten"):
         f.main()
     assert (tmp_path / "v2" / "2026-12-18.csv").read_text() == "published"
+
+
+def run_main(folder, monkeypatch, plans):
+    (folder / "symbols.csv").write_text("symbol\nX\n")
+    monkeypatch.setattr(f, "HERE", folder)
+    monkeypatch.setattr(f, "plan", lambda now: plans.pop(0))
+    monkeypatch.setattr(f, "download", lambda symbol, last: bars())
+    return f.main()
+
+
+def test_a_run_that_wakes_up_in_a_later_week_writes_nothing(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="too late"):
+        run_main(tmp_path, monkeypatch, [("2026-12-18", "2026-12-28"), ("2026-12-24", "2027-01-04")])
+    assert not list(tmp_path.glob("**/2026*.csv"))
+
+
+def test_a_linked_folder_cannot_lead_into_the_closed_record(tmp_path, monkeypatch):
+    (tmp_path / "v2").symlink_to(tmp_path)
+    with pytest.raises(SystemExit, match="link"):
+        run_main(tmp_path, monkeypatch, [("2026-12-18", "2026-12-28")] * 2)
+    assert not list(tmp_path.glob("2026*.csv"))
+
+
+def test_the_file_is_precise_enough_for_the_scorer(tmp_path, monkeypatch):
+    assert run_main(tmp_path, monkeypatch, [("2026-12-18", "2026-12-28")] * 2) == 0
+    r = pd.read_csv(tmp_path / "v2" / "2026-12-18.csv").iloc[0]
+    for edge, half in ((r.typical_high, r.typical_halfwidth_log), (r.wide_high, r.wide_halfwidth_log)):
+        assert math.isclose(math.log(edge / r.close), half, abs_tol=1e-8)  # 0.00001 on a price of 1000

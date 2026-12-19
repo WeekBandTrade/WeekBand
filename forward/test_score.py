@@ -53,6 +53,22 @@ def test_an_unplanned_closure_moves_the_close_date():
     assert out.loc[0, "close_date"] == "2026-12-14" and out.loc[0, "result"] == "inside typical"
 
 
+@pytest.mark.parametrize("quote", [None, float("nan"), 0.0])
+def test_one_missing_quote_never_moves_or_invents_a_result(quote):
+    f = pd.DataFrame({"symbol": ["AAPL", "SPY"], "forecast_from": ["2026-12-18"] * 2, "forecast_date": ["2026-12-28"] * 2,
+                      "typical_halfwidth_log": [0.03] * 2, "wide_halfwidth_log": [0.07] * 2})
+    days = ["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28", "2026-12-29"]
+    spy = pd.Series([100.0, 1, 1, 1, 1, 101.0, 200.0], index=days)
+    now = datetime(2027, 1, 2, 9, tzinfo=NY)
+    for day, scored in (("2026-12-22", ["AAPL", "SPY"]), ("2026-12-28", ["SPY"]), ("2026-12-18", ["SPY"])):
+        aapl = spy.drop(day) if quote is None else spy.where(spy.index != day, quote)
+        missing = []
+        out = score(f, set(), now, lambda sym, *a: {"AAPL": aapl, "SPY": spy}[sym], missing)
+        assert out["symbol"].tolist() == scored and set(out["close_date"]) == {"2026-12-28"}
+        assert set(out["result"]) == {"inside typical"}
+        assert missing == ([] if "AAPL" in scored else ["2026-12-18 AAPL"])
+
+
 def test_a_symbol_listed_twice_is_scored_once():
     f = pd.DataFrame({"symbol": ["NEW", "NEW"], "forecast_from": ["2026-12-04"] * 2, "forecast_date": ["2026-12-11"] * 2,
                       "typical_halfwidth_log": [float("nan")] * 2, "wide_halfwidth_log": [float("nan")] * 2})
@@ -136,7 +152,7 @@ def test_a_linked_folder_is_refused(tree, tmp_path, monkeypatch):
     assert sorted(p.name for p in outside.iterdir()) == ["2026-12-04.csv"]
 
 
-@pytest.mark.parametrize("what", ["week-link", "results-link", "results-dangling", "week-dir", "week-fifo"])
+@pytest.mark.parametrize("what", ["week-link", "results-link", "results-hardlink", "results-dangling", "week-dir", "week-fifo"])
 def test_links_and_odd_files_in_the_folder_are_refused_and_nothing_outside_is_touched(tree, tmp_path, monkeypatch, what):
     s, top = tree
     sub, outside = top / "v2", tmp_path / "outside"
@@ -150,9 +166,12 @@ def test_links_and_odd_files_in_the_folder_are_refused_and_nothing_outside_is_to
         os.mkfifo(sub / "2026-12-04.csv")
     else:
         _week(sub / "2026-12-04.csv", ["SPY"])
-        if what == "results-link":
+        if what != "results-dangling":
             (outside / "results.csv").write_text(",".join(s.COLS) + "\n")
-        (sub / "results.csv").symlink_to(outside / "results.csv")
+        if what == "results-hardlink":
+            os.link(outside / "results.csv", sub / "results.csv")
+        else:
+            (sub / "results.csv").symlink_to(outside / "results.csv")
     before = {p.name: p.read_bytes() for p in outside.iterdir()}
     with pytest.raises(SystemExit, match="stopped"):
         _run(s, monkeypatch, "--strict", "v2")

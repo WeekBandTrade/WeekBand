@@ -6,8 +6,8 @@
 
 For every row of forward/FOLDER/YYYY-MM-DD.csv that is not in forward/FOLDER/results.csv yet, the closes from
 forecast_from on are downloaded from Yahoo Finance (dividend- and split-adjusted, so the move includes a dividend paid
-in between, as in the indicator's own audit). close_date is the 5th session after forecast_from in that download: forecast_date, or a
-later day if the exchange closed unexpectedly in between. A row is scored once close_date closed at least 2 hours ago
+in between, as in the indicator's own audit). close_date is the 5th session after forecast_from in that download, counted
+over all its symbols: forecast_date, or a later day if the exchange closed unexpectedly in between. A row is scored once close_date closed at least 2 hours ago
 (New York time). With move = ln(close on close_date / close on forecast_from):
 
     inside typical   |move| <= typical_halfwidth_log
@@ -77,32 +77,41 @@ def score(forecasts: pd.DataFrame, done: set[tuple[str, str]], now: datetime, ge
     """New result rows for the due, unscored forecasts; `get(symbol, start, end)` returns closes by date.
     Symbols left unscored for lack of prices are added to `missing`."""
     out = []
-    for r in forecasts.itertuples(index=False):
-        if (r.forecast_from, r.symbol) in done or not due(r.forecast_date, now):  # close_date is never before forecast_date
-            continue
-        hw1, hw2 = float(r.typical_halfwidth_log), float(r.wide_halfwidth_log)
-        c0 = c1 = move = float("nan")
-        day5 = r.forecast_date
-        if math.isfinite(hw1):
-            end = (pd.Timestamp(r.forecast_date) + timedelta(days=10)).date().isoformat()
-            closes = get(r.symbol, r.forecast_from, end)
-            after = [d for d in closes.index if d > r.forecast_from]
-            if r.forecast_from not in closes.index or len(after) < HORIZON:
-                print(f"warning: no closes for {r.symbol} from {r.forecast_from} to its 5th session yet: tried again next run",
-                      file=sys.stderr)
-                if missing is not None:
-                    missing.append(f"{r.forecast_from} {r.symbol}")
+    for start, week in forecasts.groupby("forecast_from", sort=False):
+        rows = [r for r in week.itertuples(index=False)
+                if (start, r.symbol) not in done and due(r.forecast_date, now)]  # close_date is never before forecast_date
+        closes = {}
+        for r in rows:
+            if math.isfinite(float(r.typical_halfwidth_log)):
+                c = get(r.symbol, start, (pd.Timestamp(r.forecast_date) + timedelta(days=10)).date().isoformat())
+                closes[r.symbol] = c[(c > 0) & (c < math.inf)]  # an empty or impossible quote is a missing one
+        # A day is a session if any symbol has a close: one symbol's missing quote then cannot shift its own 5th session.
+        # shortcut: needs the week's symbols in one run, as the weekly job does it (--strict)
+        sessions = sorted({d for c in closes.values() for d in c.index if d > start})
+        for r in rows:
+            if (start, r.symbol) in done:  # listed twice
                 continue
-            day5 = after[HORIZON - 1]
-            if not due(day5, now):
-                continue
-            c0, c1 = float(closes[r.forecast_from]), float(closes[day5])
-            move = math.log(c1 / c0)
-        done.add((r.forecast_from, r.symbol))
-        out.append({"forecast_from": r.forecast_from, "forecast_date": r.forecast_date, "close_date": day5, "symbol": r.symbol,
-                    "close_from": c0, "close_on_date": c1, "move_log": move, "typical_halfwidth_log": hw1,
-                    "wide_halfwidth_log": hw2, "result": classify(move, hw1, hw2),
-                    "scored_at": now.astimezone(NY).isoformat(timespec="minutes")})
+            hw1, hw2 = float(r.typical_halfwidth_log), float(r.wide_halfwidth_log)
+            c0 = c1 = move = float("nan")
+            day5 = r.forecast_date
+            if r.symbol in closes:
+                c = closes[r.symbol]
+                day5 = sessions[HORIZON - 1] if len(sessions) >= HORIZON else None
+                if day5 and not due(day5, now):
+                    continue
+                if not day5 or start not in c.index or day5 not in c.index:
+                    print(f"warning: no closes for {r.symbol} from {start} to its 5th session yet: tried again next run",
+                          file=sys.stderr)
+                    if missing is not None:
+                        missing.append(f"{start} {r.symbol}")
+                    continue
+                c0, c1 = float(c[start]), float(c[day5])
+                move = math.log(c1 / c0)
+            done.add((start, r.symbol))
+            out.append({"forecast_from": start, "forecast_date": r.forecast_date, "close_date": day5, "symbol": r.symbol,
+                        "close_from": c0, "close_on_date": c1, "move_log": move, "typical_halfwidth_log": hw1,
+                        "wide_halfwidth_log": hw2, "result": classify(move, hw1, hw2),
+                        "scored_at": now.astimezone(NY).isoformat(timespec="minutes")})
     return pd.DataFrame(out, columns=COLS)
 
 
@@ -111,11 +120,13 @@ WEEK_FILE = re.compile(r"\d{4}-\d{2}-\d{2}\.csv")
 
 def _open(name: str, dir_fd: int, flags: int = os.O_RDONLY) -> int:
     """A regular file in the folder, opened without following a link; a link (even a dangling one) or anything other
-    than a regular file raises OSError (O_NONBLOCK: a FIFO cannot make it wait)."""
+    than a regular file raises OSError (O_NONBLOCK: a FIFO cannot make it wait). So does a file with a second name
+    (hard link), which could be a file of the closed record."""
     fd = os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o644, dir_fd=dir_fd)
-    if not stat.S_ISREG(os.fstat(fd).st_mode):
+    s = os.fstat(fd)
+    if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1:
         os.close(fd)
-        raise OSError(f"{name} is not a regular file")
+        raise OSError(f"{name} is not a regular file of its own")
     return fd
 
 

@@ -10,7 +10,8 @@ weekband_risk_tool.pine, computed here on Yahoo Finance daily bars (adjusted for
 1. Forecast: a regression on daily variances (squared overnight move + Garman-Klass) of the last day, 5 days and 22
    days, with the coefficients of Andersen, Bollerslev and Diebold (2007), Table 2B, log form, h = 5.
 2. Scale: over the symbol's last 500 five-day windows that had ended by that close, the multiple of the forecast that
-   held 68.27 % (typical range) and 95.45 % (wide range) of the closes. It is applied to the new forecast.
+   lies at the 68.27 % point (typical range) and the 95.45 % point (wide range) of all 500. It is applied to the new
+   forecast.
 
 A symbol without 500 such windows gets a row without ranges. The file is written only between the week's last close and
 the first open of the next week, never later, and an existing file is never overwritten. If one symbol has no bar for
@@ -109,9 +110,12 @@ def main() -> int:
         df = rows(last, forecast_date, {s: download(s, last) for s in symbols})
     except (ValueError, KeyError) as exc:
         sys.exit(f"{exc}: nothing written, try again later")
-    plan(pd.Timestamp.now(tz="UTC"))  # the download took time: still before the open?
+    if plan(pd.Timestamp.now(tz="UTC")) != (last, forecast_date):  # the download took time: still before the same open?
+        sys.exit("too late: this week has started while the script was running. Nothing written")
+    if target.parent.is_symlink():
+        sys.exit("v2 is a link: refused, nothing written")
     target.parent.mkdir(exist_ok=True)
-    df.to_csv(target, index=False, float_format="%.6f", mode="x")
+    df.to_csv(target, index=False, float_format="%.9f", mode="x")
     print(df.to_string(index=False))
     print(f"wrote v2/{target.name}")
     return 0
