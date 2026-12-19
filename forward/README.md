@@ -164,7 +164,7 @@ range and each record: the share of rows inside, in percent rounded to one decim
 half-width h (`typical_halfwidth_log` or `wide_halfwidth_log`) and 5-day log move m (`move_log`) the interval score is
 2h + (2/α) · max(0, |m| − h), with α = 0.32 for the typical and α = 0.05 for the wide range; lower is better. After 26
 common weeks the figures are only reported. After 52 common weeks the candidate counts as supported if both of its mean
-interval interval scores are strictly lower than the main record's and both of its shares lie inside the first record's 52-week
+interval scores are strictly lower than the main record's and both of its shares lie inside the first record's 52-week
 limits, limits included (see the [version of 19 December 2026](https://github.com/WeekBandTrade/WeekBand/blob/39b7ce1f8549520062bc40b304d5b61edd37acf5/forward/README.md));
 otherwise it counts as not supported. The two mean interval scores are compared unrounded. The shares are compared
 unrounded with those limits, the limits included; they are reported to one decimal. The comparison uses all common rows, although a stock has a report in its
