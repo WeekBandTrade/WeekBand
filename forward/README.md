@@ -4,6 +4,70 @@
 
 ## English
 
+There are two records. They belong to two different methods and are never merged or averaged.
+
+| Record | Method | Forecasts from the closes of | State |
+|--------|--------|------------------------------|-------|
+| `v2/` | the current script, `weekband_risk_tool.pine` | from 24 December 2026 (week of 28 December) | running |
+| the files directly in this folder | the previous script, `legacy/weekband_risk_tool_v1.pine` | 4 and 11 December 2026 | closed |
+
+**Change of the published indicator.** Added on 19 December 2026. From this date the script `weekband_risk_tool.pine`
+computes the width of its ranges differently. Until then it used a linear model with two fixed factors, the same for
+every symbol. Now it uses a volatility formula with published coefficients (Andersen, Bollerslev and Diebold, 2007),
+scaled on the last 500 finished five-day windows of the symbol itself. The horizon (5 trading days), the two
+ranges and their targets (68 % and 95 %) are the same.
+
+The first record ends with the week scored on 18 December 2026. None of its forecast files or results is
+changed. Its last forecast file, from the close of 18 December, had been published a few hours before the change. It
+stays in this folder and is not scored into [results.csv](results.csv).
+
+Why the change: in our own test the earlier method's typical range was too narrow on ten of the largest US stocks and
+ETFs. Whether the new method does better from here on is what its record will show.
+
+### Current record (v2)
+
+**What is tracked.** Every week, at the close of the last trading day (Friday, or Thursday before a Friday holiday), the
+5-day forecast of the current method for the same fixed list of 23 symbols as before ([symbols.csv](symbols.csv)). The
+method was tested beforehand on ten symbols: SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META and TSLA. Nine of them are
+on the list (all but DIA). The other 14 symbols of the list are untested, and the script says so on their charts.
+WeekBand Lite still uses the previous method, so this record does not cover it.
+
+**The forecasts.** [forecast.py](forecast.py) writes `v2/YYYY-MM-DD.csv` after the week's last close, one row per symbol,
+from Yahoo Finance prices:
+- `forecast_date`: the 5th trading day after that close. With a holiday in between it falls into the week after, and two
+  forecasts can then share a day.
+- `typical_low` to `typical_high`: the typical range, built to hold about 68 % of the closes on that day.
+- `wide_low` to `wide_high`: the wide range, built to hold about 95 %.
+
+A range uses nothing that happened after the close it starts from. The script refuses to write once the next week's first
+session has opened, so a missed week stays missing and is never filled in later. The file is committed and pushed before
+that session; a forecast file is never edited after it is published. A symbol needs 527 daily bars before the method gives
+a range; until then its row has none. The chart uses TradingView's prices: where the two sources report a
+different price for a day, the range differs a little too.
+
+**How it is scored.** [score.py](score.py) runs after the 5th session (`uv run forward/score.py v2`) and appends one row
+per forecast to `v2/results.csv`, always against the ranges in that forecast's own file. The move is the change from the
+first close to the close on the 5th trading day after it (`close_date`: `forecast_date`, or later if the exchange closed
+unexpectedly), on dividend-adjusted prices, so a dividend paid in between counts as part of the move.
+
+| Result | Meaning |
+|--------|---------|
+| inside typical | The close on `close_date` is inside the typical range |
+| inside wide | Outside the typical range, inside the wide range |
+| outside | Outside the wide range |
+
+A close exactly on a boundary counts as inside. The targets are 68 % inside the typical range and 95 % inside the wide
+range. Whether the ranges meet them is what this record is for. Rows are only appended: misses stay in the file forever.
+
+**When the record is reviewed.** No review rule is set yet. If one is added here, it carries its date and counts only for
+weeks scored after that date. A single week is never judged: the 23 prices often move together.
+
+### First record (closed)
+
+This is the original description with the original rules. On 19 December 2026 only three things were changed in it: which
+script it belongs to, the sentence about the two targets, and how score.py is called. With two scored weeks the review after 26
+weeks will not be reached.
+
 **What is tracked.** Every week, at the close of the last trading day (Friday, or Thursday before a Friday holiday), WeekBand's 5-day forecast for a fixed list of 23 symbols:
 SPY, QQQ, IWM and the 20 largest US companies by market cap on 4 December 2026 that WeekBand could forecast ([symbols.csv](symbols.csv); SpaceX and Anthropic were listed too recently).
 The list does not change. If it ever has to, the change gets a dated note in that file.
@@ -13,11 +77,11 @@ The list does not change. If it ever has to, the change gets a dated note in tha
 - `typical_low` to `typical_high`: the typical range, as the indicators draw it.
 - `wide_low` to `wide_high`: the wide range.
 
-The numbers come from the same calculation as the WeekBand indicators on a daily chart, on Yahoo Finance prices. The
-chart uses TradingView's prices, so a range can differ from the chart by a few cents (on 4 December 2026 by less than
+The numbers come from the same calculation as the WeekBand indicators had on a daily chart until 19 December 2026, on
+Yahoo Finance prices. The chart uses TradingView's prices, so a range can differ from the chart by a few cents (on 4 December 2026 by less than
 0.01 % of the price). The file is committed before the next week's first session; the commit time shows that. A forecast file is never edited after it is published.
 
-**How it is scored.** [score.py](score.py) runs after the 5th session (`uv run forward/score.py`) and appends one row
+**How it is scored.** [score.py](score.py) ran after the 5th session and appended one row
 per forecast to [results.csv](results.csv). The move is the change from the Friday close to the close on the
 5th trading day after it (`close_date`: `forecast_date`, or later if the exchange closed unexpectedly), on dividend-adjusted prices (as in the indicators' own check), so a dividend paid in between counts
 as part of the move.
@@ -28,8 +92,8 @@ as part of the move.
 | inside wide | Outside the typical range, inside the wide range |
 | outside | Outside the wide range |
 
-A close exactly on a boundary counts as inside. Over many weeks, about 68 % of the closes should land inside the
-typical range and about 95 % inside the wide range. Rows are only appended: misses stay in the file forever.
+A close exactly on a boundary counts as inside. The targets are 68 % inside the typical range
+and 95 % inside the wide range. Whether the ranges meet them is what this record is for. Rows are only appended: misses stay in the file forever.
 
 **When the record is reviewed.** Set on 2026-12-12, before the second week was scored, and not changed afterwards.
 A single week is never judged: the 23 prices often move together, and in a backtest of the same 23 symbols
@@ -46,6 +110,11 @@ either range is outside these limits, the model gets a review:
 The limits are the 2.5 % and 97.5 % points of all 26-week and 52-week stretches in that backtest; there, 7.7 % and
 9.8 % of the stretches crossed a limit by chance. A review gets a dated note here. It never edits a published
 forecast, results.csv or symbols.csv, and a changed model would get its own record.
+
+### Candidate record
+
+**Note of 19 December 2026.** The candidate is compared week by week with the first record. That record is closed, so no
+further common weeks can arise and the comparison described below will not reach its 26 or 52 weeks.
 
 **Candidate record with earnings windows.** Added on 2026-12-18. From the close of 18 December 2026 a second forecast
 for the same 23 symbols is recorded on the branch
@@ -89,7 +158,7 @@ by the same rules into its own results.csv (rows are only appended), on the main
 forecasts from the close of 18 December 2026 mature on Monday 28 December 2026, because 25 December is a holiday. Due
 rows are scored by the run that publishes the next candidate week, so a skipped or missing week postpones them.
 
-The published indicators use the main record's factors, not this earnings split.
+The published indicators do not use this earnings split.
 
 How it came about: the rule was chosen on data up to 2021 and passed one test on 2022 to 25 November 2026, with the
 final report dates and factors fitted on earlier data only. The frozen factors themselves have not been tested going
@@ -112,10 +181,78 @@ interval scores are compared unrounded. The shares are compared unrounded with t
 included; they are reported to one decimal. The comparison uses all common rows, although a stock has a report in its
 window in only a few weeks a year, so it rests on few report windows and is noisy. A single week is never judged.
 
-**Not advice.** These are historical records of what the forecast said and what happened. They do not tell you
+### Not advice
+
+These are historical records of what the forecast said and what happened. They do not tell you
 whether to buy or sell anything, and past results do not promise future ones.
 
 ## Deutsch
+
+Es gibt zwei Bilanzen. Sie gehören zu zwei verschiedenen Methoden und werden nie zusammengezählt oder gemittelt.
+
+| Bilanz | Methode | Prognosen von den Schlusskursen am | Stand |
+|--------|---------|------------------------------------|-------|
+| `v2/` | das aktuelle Skript, `weekband_risk_tool.pine` | ab 24. Dezember 2026 (Woche vom 28. Dezember) | läuft |
+| die Dateien direkt in diesem Ordner | das vorherige Skript, `legacy/weekband_risk_tool_v1.pine` | 4. und 11. Dezember 2026 | abgeschlossen |
+
+**Änderung am veröffentlichten Indikator.** Ergänzt am 19. Dezember 2026. Ab diesem Datum berechnet das Skript
+`weekband_risk_tool.pine` die Breite seiner Bereiche anders. Bisher nutzte es ein lineares Modell mit zwei festen
+Faktoren, für jedes Symbol dieselben. Jetzt nutzt es eine Volatilitätsformel mit veröffentlichten Koeffizienten
+(Andersen, Bollerslev und Diebold, 2007), skaliert an den letzten 500 abgeschlossenen Fünf-Tage-Fenstern des Symbols
+selbst. Der Zeitraum (5 Handelstage), die beiden Bereiche und ihre Ziele (68 % und 95 %) bleiben gleich.
+
+Die erste Bilanz endet mit der Woche, die am 18. Dezember 2026 bewertet wurde. Keine ihrer Prognosedateien und keines
+ihrer Ergebnisse wird geändert. Ihre letzte Prognosedatei, vom Schlusskurs am 18. Dezember, war wenige Stunden vor der
+Änderung veröffentlicht worden. Sie bleibt in diesem Ordner und wird nicht in [results.csv](results.csv) bewertet.
+
+Warum die Änderung: In unserem eigenen Test war der übliche Bereich der früheren Methode bei zehn der grössten US-Aktien
+und ETFs zu schmal. Ob die neue Methode ab jetzt besser abschneidet, zeigt ihre Bilanz.
+
+### Aktuelle Bilanz (v2)
+
+**Was verfolgt wird.** Jede Woche, zum Schlusskurs am letzten Handelstag (Freitag, oder Donnerstag vor einem Feiertag am
+Freitag), die 5-Tage-Prognose der aktuellen Methode für dieselbe feste Liste von 23 Symbolen wie bisher
+([symbols.csv](symbols.csv)). Getestet wurde die Methode vorher auf zehn Symbolen: SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA,
+AMZN, META und TSLA. Neun davon stehen auf der Liste (alle ausser DIA). Die anderen 14 Symbole der Liste sind nicht
+getestet, und das Skript sagt das auf ihren Charts. WeekBand Lite nutzt weiterhin die vorherige Methode, diese Bilanz gilt
+also nicht für Lite.
+
+**Die Prognosen.** [forecast.py](forecast.py) schreibt nach dem letzten Schlusskurs der Woche `v2/JJJJ-MM-TT.csv`, eine
+Zeile pro Symbol, mit Kursen von Yahoo Finance:
+- `forecast_date`: der 5. Handelstag nach diesem Schlusskurs. Liegt ein Feiertag dazwischen, fällt er in die Woche danach,
+  und zwei Prognosen können sich dann einen Tag teilen.
+- `typical_low` bis `typical_high`: der übliche Bereich, gebaut, um etwa 68 % der Schlusskurse an diesem Tag zu halten.
+- `wide_low` bis `wide_high`: der weite Bereich, gebaut für etwa 95 %.
+
+Ein Bereich nutzt nichts, was nach seinem Ausgangs-Schlusskurs geschah. Das Skript schreibt nichts mehr, sobald die
+erste Sitzung der nächsten Woche eröffnet hat; eine verpasste Woche fehlt also und wird nie nachgetragen. Die Datei wird
+vor dieser Sitzung eingecheckt und hochgeladen und danach nie mehr geändert. Ein Symbol braucht 527
+Tagesbalken, bevor die Methode einen Bereich angibt; bis dahin hat seine Zeile keinen. Der Chart rechnet mit den Kursen
+von TradingView: Wo die beiden Quellen für einen Tag verschiedene Kurse melden, weicht auch der Bereich etwas ab.
+
+**Wie bewertet wird.** [score.py](score.py) läuft nach dem 5. Handelstag (`uv run forward/score.py v2`) und hängt pro
+Prognose eine Zeile an `v2/results.csv` an, immer gemessen an den Bereichen in der Datei dieser Prognose. Die Bewegung
+ist die Veränderung vom ersten Schlusskurs zum Schlusskurs am 5. Handelstag danach (`close_date`: `forecast_date`, oder
+später, falls die Börse unerwartet geschlossen war), auf dividendenbereinigten Kursen; eine Dividende dazwischen zählt
+also zur Bewegung.
+
+| Ergebnis | Bedeutung |
+|----------|-----------|
+| inside typical | Der Schlusskurs am `close_date` liegt im üblichen Bereich |
+| inside wide | Ausserhalb des üblichen, aber im weiten Bereich |
+| outside | Ausserhalb des weiten Bereichs |
+
+Ein Schlusskurs genau auf einer Grenze zählt als innerhalb. Die Ziele sind 68 % im üblichen und 95 % im weiten Bereich.
+Ob die Bereiche sie erreichen, soll diese Bilanz zeigen. Zeilen werden nur angehängt: Fehltreffer bleiben für immer stehen.
+
+**Wann die Bilanz geprüft wird.** Noch ist keine Prüfregel festgelegt. Kommt hier eine dazu, trägt sie ihr Datum und gilt nur
+für Wochen, die danach bewertet werden. Eine einzelne Woche wird nie beurteilt: Die 23 Kurse bewegen sich oft gemeinsam.
+
+### Erste Bilanz (abgeschlossen)
+
+Das ist die ursprüngliche Beschreibung mit den ursprünglichen Regeln. Am 19. Dezember 2026 wurden darin nur drei Dinge
+geändert: zu welchem Skript sie gehört, der Satz über die beiden Ziele und der Aufruf von score.py. Mit zwei bewerteten Wochen
+wird die Prüfung nach 26 Wochen nicht erreicht.
 
 **Was verfolgt wird.** Jede Woche, zum Schlusskurs am letzten Handelstag (Freitag, oder Donnerstag vor einem Feiertag am Freitag), die 5-Tage-Prognose von WeekBand für eine feste Liste
 von 23 Symbolen: SPY, QQQ, IWM und die 20 grössten US-Unternehmen nach Börsenwert am 4. Dezember 2026, für die WeekBand eine Prognose hat
@@ -127,13 +264,13 @@ datierte Notiz dazu.
 - `typical_low` bis `typical_high`: der übliche Bereich, wie ihn die Indikatoren zeichnen.
 - `wide_low` bis `wide_high`: der weite Bereich.
 
-Die Zahlen stammen aus derselben Berechnung wie die WeekBand-Indikatoren auf einem Tageschart, mit Kursen von Yahoo
-Finance. Der Chart rechnet mit den Kursen von TradingView, ein Bereich kann daher um ein paar Cent vom Chart abweichen
+Die Zahlen stammen aus derselben Berechnung, die die WeekBand-Indikatoren bis zum 19. Dezember 2026 auf einem Tageschart
+nutzten, mit Kursen von Yahoo Finance. Der Chart rechnet mit den Kursen von TradingView, ein Bereich kann daher um ein paar Cent vom Chart abweichen
 (am 4. Dezember 2026 um weniger als 0,01 % des Kurses). Die Datei wird vor dem ersten Handelstag der neuen Woche
 eingecheckt; die Commit-Zeit belegt das. Eine veröffentlichte Prognosedatei wird
 nie mehr geändert.
 
-**Wie bewertet wird.** [score.py](score.py) läuft nach dem 5. Handelstag (`uv run forward/score.py`) und hängt pro
+**Wie bewertet wird.** [score.py](score.py) lief nach dem 5. Handelstag und hängte pro
 Prognose eine Zeile an [results.csv](results.csv) an. Die Bewegung ist die Veränderung vom Schlusskurs am Freitag zum
 Schlusskurs am 5. Handelstag danach (`close_date`: `forecast_date`, oder später, falls die Börse unerwartet
 geschlossen war), auf dividendenbereinigten Kursen (wie in der eigenen Prüfung der Indikatoren); eine
@@ -145,8 +282,8 @@ Dividende dazwischen zählt also zur Bewegung.
 | inside wide | Ausserhalb des üblichen, aber im weiten Bereich |
 | outside | Ausserhalb des weiten Bereichs |
 
-Ein Schlusskurs genau auf einer Grenze zählt als innerhalb. Über viele Wochen sollten etwa 68 % der Schlusskurse im
-üblichen Bereich liegen und etwa 95 % im weiten. Zeilen werden nur angehängt: Fehltreffer bleiben für immer stehen.
+Ein Schlusskurs genau auf einer Grenze zählt als innerhalb. Die Ziele sind 68 % im üblichen
+und 95 % im weiten Bereich. Ob die Bereiche sie erreichen, soll diese Bilanz zeigen. Zeilen werden nur angehängt: Fehltreffer bleiben für immer stehen.
 
 **Wann die Bilanz geprüft wird.** Festgelegt am 12.12.2026, bevor die zweite Woche bewertet war, und danach nicht
 mehr geändert. Eine einzelne Woche wird nie beurteilt: Die 23 Kurse bewegen sich oft gemeinsam, und in einem
@@ -164,6 +301,12 @@ ausserhalb dieser Grenzen, wird das Modell geprüft:
 Die Grenzen sind die 2,5-%- und 97,5-%-Punkte aller 26- und 52-Wochen-Abschnitte in diesem Backtest; dort lagen
 7,7 % und 9,8 % der Abschnitte zufällig ausserhalb. Eine Prüfung bekommt hier eine datierte Notiz. Sie ändert nie
 eine veröffentlichte Prognose, results.csv oder symbols.csv, und ein geändertes Modell bekäme eine eigene Bilanz.
+
+### Kandidat
+
+**Hinweis vom 19. Dezember 2026.** Der Kandidat wird Woche für Woche mit der ersten Bilanz verglichen. Diese ist
+abgeschlossen; es entstehen also keine weiteren gemeinsamen Wochen, und der unten beschriebene Vergleich erreicht seine 26
+oder 52 Wochen nicht.
 
 **Kandidat mit Berichtsfenstern.** Ergänzt am 18.12.2026. Ab dem Schlusskurs vom 18. Dezember 2026 wird für dieselben
 23 Symbole eine zweite Prognose aufgezeichnet, im Branch
@@ -212,7 +355,7 @@ nur angehängt), im Takt der Hauptbilanz: Zum Beispiel sind die Prognosen vom Sc
 Montag, 28. Dezember 2026 fällig, weil der 25. Dezember ein Feiertag ist. Fällige Zeilen bewertet der Lauf, der die
 nächste Kandidatenwoche veröffentlicht; eine ausgelassene oder fehlende Woche verschiebt sie.
 
-Die veröffentlichten Indikatoren verwenden die Faktoren der Hauptbilanz, nicht diese Aufteilung nach Berichten.
+Die veröffentlichten Indikatoren verwenden diese Aufteilung nach Berichten nicht.
 
 Wie es dazu kam: Die Regel wurde auf Daten bis 2021 gewählt und hat einen Test auf 2022 bis 25. November 2026
 bestanden, mit den endgültigen Berichtsdaten und mit Faktoren, die nur auf früheren Daten bestimmt wurden. Die
@@ -240,5 +383,7 @@ eine Nachkommastelle. Der Vergleich nutzt alle gemeinsamen Zeilen, obwohl eine A
 Bericht im Fenster hat; er stützt sich also auf wenige Berichtsfenster und ist verrauscht. Eine einzelne Woche wird nie
 beurteilt.
 
-**Keine Anlageberatung.** Das sind historische Aufzeichnungen dessen, was die Prognose sagte und was eintrat. Sie
+### Keine Anlageberatung
+
+Das sind historische Aufzeichnungen dessen, was die Prognose sagte und was eintrat. Sie
 sagen nicht, ob du etwas kaufen oder verkaufen sollst, und vergangene Ergebnisse versprechen keine künftigen.
