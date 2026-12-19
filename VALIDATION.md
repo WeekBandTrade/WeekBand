@@ -1,97 +1,57 @@
-# Validation: how the tested figures were measured
+# Validation: what was tested and what was not
 
-Both descriptions have a section "What was tested". This file explains every figure in it: the method in plain
-words, the data period, the sample size and the result. The Lite description repeats part of the Risk Tool's
-figures, with the same values. The figures are rounded exactly as in the descriptions.
+**This file gives no measured percentages, on purpose.** How the ranges really do is recorded week by week in the
+[forward record](forward/README.md), where every forecast is published before its week begins. A test on past prices
+cannot replace that. The earlier version of this file described the previous model and its backtest figures; it is in the
+repository's history, and we no longer use those figures.
 
-## Common to all tests
+## The method
 
-- **Data.** Yahoo daily bars, adjusted for splits and dividends, up to 25 November 2026. TradingView's data differ,
-  so the values on a chart can differ from the tested ones.
-- **A window.** Each trading day of a symbol with a forecast starts one five-day window: the forecast is made
-  at that day's close, and the window ends at the close five trading days later.
-- **Inside a range.** A window counts as inside the typical range when the absolute five-day move, in log price, was
-  no larger than the half width of the typical range made on the first day. The same with the wide range.
-- **No look at the tested year.** Each year from 2015 to 2026 was forecast by a model fitted only on earlier years.
-  The band widths for that year (the factor k in the descriptions) were measured only on forecasts for earlier
-  years, each made by a model that had not been fitted on that year, and only on windows that had ended before
-  the tested year began: k is the factor that put 68 % (typical range) or 95 % (wide range) of those earlier
-  windows inside.
-- **Counts are not independent.** Windows overlap day by day, and stocks move together, so the effective sample is
-  smaller than the counts below.
-- **Survivorship.** The stocks were large when they were picked. Companies that shrank or were delisted are
-  missing, which flatters the figures somewhat.
+- **Forecast.** Each day's variance is the squared overnight move plus the Garman-Klass estimate from open, high, low and
+  close. A regression on the last day, the last 5 and the last 22 days gives the forecast for the next 5 trading days. Its
+  coefficients are the published ones of Andersen, Bollerslev and Diebold (2007), Review of Economics and Statistics 89(4),
+  Table 2B, log form, estimated there on S&P 500 futures.
+- **Scale.** For each of the last 500 five-day windows of the chart that have ended, the script divides the move by the
+  forecast made for that window. The 68.27 % and 95.45 % points of these 500 ratios are the two multiples applied to
+  today's forecast. They follow the chart's own history and are recalculated on every bar.
+- **Targets.** The typical range is built to hold about 68 % of the closes 5 trading days later, the wide range about 95 %.
+  These are the targets of the calculation, not its results.
 
-## 1. The 100 stocks the model was fitted on
+## What was tested
 
-Description: 100 large US stocks, 2015 to 2026, 298,337 five-day windows; inside the typical range in 67.5 % of
-windows and inside the wide range in 94.8 %; by year between 64.7 % (2018) and 72.8 % (2015).
+- **Symbols:** daily bars of SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META and TSLA. Nothing else. On any other symbol the
+  script shows its numbers with a "not tested" note.
+- **Question:** does the close 5 trading days later fall inside the ranges about as often as they aim at? The rules for a pass
+  were written down before the test period was opened, and each range used only data from before its window.
+- **Answer:** the method passed those rules on these ten symbols.
+- **The script against the reference:** the Pine script was run offline on the full history of the ten symbols and gives the
+  same ranges as the reference calculation in Python. [forward/forecast.py](forward/forecast.py) uses the same method.
+- **On TradingView:** eleven ranges on single past days were compared on the chart on 19 December 2026. Ten were within
+  the tolerance set beforehand. For the eleventh, IWM on 17 December 2026, the two price sources report a different opening
+  price, and the range differs with it.
 
-- **Method.** As above: every window of every stock, each year forecast and sized without data from that year.
-  The shares are pooled over all stocks and years. For the yearly figures, the same count per year.
-- **Period.** Forecasts from 2015 to 18 November 2026.
-- **Sample.** 298,337 windows of 100 stocks; 25,100 windows in 2018 and 24,869 in 2015.
-- **Result.** Typical range 67.5 %, wide range 94.8 %. Typical range by year: lowest 64.7 % (2018), highest
-  72.8 % (2015).
+## What this does not show
 
-## 2. Symbols the model was never fitted on
+- **Not that it beats simpler methods.** Other standard volatility methods, scaled the same way, did about as well. The scaling
+  on the chart's own history is what brings the ranges close to their targets on average.
+- **Not equal accuracy at all times.** The typical range tends to be too narrow in calm markets and too wide in volatile ones.
+- **Not a blind test.** The test years had been looked at in earlier studies of other methods.
+- **Not a probability for one trade.** The targets are averages over many weeks. On one symbol, 250 windows scatter widely
+  around them.
+- **Nothing about the way there.** Only the close on the fifth day was tested. On the way the price reaches an edge more often
+  than it closes outside it, so a stop on the edge is not safe from ordinary movement.
+- **Nothing about direction,** entries, exits or profit.
+- **Survivors only.** The ten symbols are large today. Companies that shrank or were delisted are missing.
+- **Other prices.** The test used Yahoo Finance daily bars. TradingView's data can differ, and the ranges with them.
+- **Earnings are not treated separately.** A move on a report can be much larger than the range.
 
-Description: 49 other US stocks 68.4 % and 95.2 %; SPY, QQQ and IWM 67.7 % and 96.4 %; ten large crypto coins
-70.1 % and 93.4 %.
+## WeekBand Lite and the previous script
 
-- **Method.** The yearly models and band widths of section 1, fitted and measured on the 100 stocks only, were
-  applied unchanged to symbols that are not among them. The symbol lists were fixed before the first run and not
-  changed afterwards. Fifty further US stocks were picked; the data download failed for one of them, so 49 were
-  tested. Crypto trades every day, so its five days are five of its own daily bars; its SPY and VIX inputs are
-  the last US values. A market counts as supported by a rule written before any result: at least 1,000 windows,
-  typical range between 64 % and 72 %, wide range between 93 % and 97 %. All three groups passed. Crypto passed, but the scripts show it as not validated: it trades every day,
-  so five daily bars are not a trading week. The scripts count as validated only daily charts of US-listed stocks
-  and of SPY, QQQ and IWM. Forex was not
-  tested: its data has no volume, so one of the model's inputs cannot be computed.
-- **Period.** 2015 to 2026, as in section 1. A coin enters when its data starts, so the early years hold fewer
-  coins.
-- **Sample.** 49 stocks: 146,412 windows. SPY, QQQ and IWM: 8,964 windows. Ten coins (BTC, ETH, BNB, SOL, XRP,
-  ADA, DOGE, TRX, LINK, LTC, each against the US dollar): 31,825 windows.
-- **Result.** 49 stocks: 68.4 % and 95.2 %. SPY, QQQ and IWM: 67.7 % and 96.4 %. Ten coins: 70.1 % and 93.4 %.
-  The first figure is the typical range, the second the wide range.
+WeekBand Lite and `legacy/weekband_risk_tool_v1.pine` use the previous method: a linear model with two fixed factors, the same
+for every symbol. In the test on the ten symbols above, its typical range held fewer closes than its target. That is why
+the main script changed. The previous method's [forward record](forward/README.md) is closed.
 
-## 3. How often an edge of the typical range was reached
+## A test that failed: the stop-probability table
 
-Description (Risk Tool): in 30.3 % of windows a daily low reached the lower edge within the 5 days, and in 33.1 %
-a daily high reached the upper edge (100 stocks, 2015 to 2025, 276,137 windows). Lite gives the lower edge only.
-
-- **Method.** The windows and bands of section 1. A window counts for the lower edge when at least one of its five
-  daily lows reached the lower edge of the typical range made on the first day, and for the upper edge when at
-  least one of its five daily highs reached the upper edge. These are measured frequencies of the past, not
-  probabilities for a trade.
-- **Period.** 2015 to 2025. The figure was fixed when the model in the scripts was exported; 2026 is not in it.
-- **Sample.** 276,137 windows of 100 stocks.
-- **Result.** Lower edge 30.3 %, upper edge 33.1 %.
-
-## 4. How much a single stock scatters
-
-Description: over 250 consecutive windows of a single stock, nine in ten readings lay between 58.4 % and 76.4 %
-for the typical range, between 90.4 % and 98.4 % for the wide range, and between 21.6 % and 40.0 % for the lower
-edge being reached. Lite gives the first two.
-
-- **Method.** On the windows of section 1, every run of 250 consecutive windows of one stock is one reading, the
-  way the audit table in the scripts shows it on one day. For each reading the three shares were computed (inside
-  the typical range, inside the wide range, lower edge reached). The ranges run from the 5th to the 95th
-  percentile of all readings, so nine in ten readings lay inside them. Readings of one stock overlap day by day:
-  the ranges describe how readings were spread, they are not a test.
-- **Period.** 2015 to 2026. The last windows of the readings fall between 29 December 2015 and 18 November 2026.
-- **Sample.** 273,437 readings of 100 stocks, from the 298,337 windows of section 1.
-- **Result.** Typical range 58.4 % to 76.4 %, wide range 90.4 % to 98.4 %, lower edge reached 21.6 % to 40.0 %.
-
-## 5. Comparison with plain 20-day volatility
-
-Description: bands built from the plain 20-day volatility and calibrated the same way covered 67.9 % and 95.1 %
-in the same test.
-
-- **Method.** In place of the model's forecast, the volatility of the last 20 daily returns up to the forecast
-  day (root mean square of the daily log returns, annualised) was used as the forecast. Its band widths were
-  measured the same way, on earlier years only. The windows are those of section 1.
-- **Period.** 2015 to 2026.
-- **Sample.** 298,337 windows of 100 stocks.
-- **Result.** Typical range 67.9 %, wide range 95.1 %, against 67.5 % and 94.8 % for the model's bands. Both are
-  sized about right on average. The test does not show that the model beats the simpler bands.
+We built a table that gave the chance that a stop is hit within 1, 5 or 20 days, and tested it against criteria fixed
+beforehand. It failed, so it is not in the scripts, and the scripts show no probability of a stop being hit.
