@@ -8,7 +8,7 @@ There are two records. They belong to two different methods and are never merged
 
 | Record | Method | Forecasts from the closes of | State |
 |--------|--------|------------------------------|-------|
-| `v2/` | the current script, `weekband_risk_tool.pine` | from 24 December 2026 (week of 28 December) | running |
+| [v2/](v2) | the current script, `weekband_risk_tool.pine` | from 18 December 2026 (week of 21 December) | running |
 | the files directly in this folder | the previous script, `legacy/weekband_risk_tool_v1.pine` | 4 and 11 December 2026 (scored) and 18 December 2026 (not scored) | closed |
 
 **Change of the published indicator.** Added on 19 December 2026. From this date the script `weekband_risk_tool.pine`
@@ -181,7 +181,7 @@ Es gibt zwei Bilanzen. Sie gehören zu zwei verschiedenen Methoden und werden ni
 
 | Bilanz | Methode | Prognosen von den Schlusskursen am | Stand |
 |--------|---------|------------------------------------|-------|
-| `v2/` | das aktuelle Skript, `weekband_risk_tool.pine` | ab 24. Dezember 2026 (Woche vom 28. Dezember) | läuft |
+| [v2/](v2) | das aktuelle Skript, `weekband_risk_tool.pine` | ab 18. Dezember 2026 (Woche vom 21. Dezember) | läuft |
 | die Dateien direkt in diesem Ordner | das vorherige Skript, `legacy/weekband_risk_tool_v1.pine` | 4. und 11. Dezember 2026 (bewertet) und 18. Dezember 2026 (nicht bewertet) | abgeschlossen |
 
 **Änderung am veröffentlichten Indikator.** Ergänzt am 19. Dezember 2026. Ab diesem Datum berechnet das Skript
