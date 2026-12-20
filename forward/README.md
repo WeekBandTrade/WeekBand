@@ -29,8 +29,9 @@ ETFs. Whether the new method does better from here on is what its record will sh
 **What is tracked.** Every week, at the close of the last trading day (Friday, or Thursday before a Friday holiday), the
 5-day forecast of the current method for the same fixed list of 23 symbols as before ([symbols.csv](symbols.csv)). The
 method was tested beforehand on ten symbols: SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META and TSLA. Nine of them are
-on the list (all but DIA). The other 14 symbols of the list are untested, and the script says so on their charts.
-WeekBand Lite still uses the previous method, so this record does not cover it.
+on the list (all but DIA). The other 14 symbols of the list were tested on past prices on 20 December 2026, after the first
+forecast of this record. Judged as a group, they did not pass every check that the first ten passed
+([VALIDATION.md](../VALIDATION.md)). WeekBand Lite still uses the previous method, so this record does not cover it.
 
 **The forecasts.** [forecast.py](forecast.py) writes `v2/YYYY-MM-DD.csv` after the week's last close, one row per symbol,
 from Yahoo Finance prices:
@@ -240,9 +241,10 @@ und ETFs zu schmal. Ob die neue Methode ab jetzt besser abschneidet, zeigt ihre 
 **Was verfolgt wird.** Jede Woche, zum Schlusskurs am letzten Handelstag (Freitag, oder Donnerstag vor einem Feiertag am
 Freitag), die 5-Tage-Prognose der aktuellen Methode für dieselbe feste Liste von 23 Symbolen wie bisher
 ([symbols.csv](symbols.csv)). Getestet wurde die Methode vorher auf zehn Symbolen: SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA,
-AMZN, META und TSLA. Neun davon stehen auf der Liste (alle ausser DIA). Die anderen 14 Symbole der Liste sind nicht
-getestet, und das Skript sagt das auf ihren Charts. WeekBand Lite nutzt weiterhin die vorherige Methode, diese Bilanz gilt
-also nicht für Lite.
+AMZN, META und TSLA. Neun davon stehen auf der Liste (alle ausser DIA). Die anderen 14 Symbole der Liste wurden
+am 20. Dezember 2026 an vergangenen Kursen getestet, nach der ersten Prognose dieser Bilanz. Als Gruppe haben sie nicht jede
+Prüfung bestanden, die die ersten zehn bestanden haben ([VALIDATION.md](../VALIDATION.md)). WeekBand Lite nutzt weiterhin die
+vorherige Methode, diese Bilanz gilt also nicht für Lite.
 
 **Die Prognosen.** [forecast.py](forecast.py) schreibt nach dem letzten Schlusskurs der Woche `v2/JJJJ-MM-TT.csv`, eine
 Zeile pro Symbol, mit Kursen von Yahoo Finance:

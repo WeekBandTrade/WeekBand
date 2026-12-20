@@ -23,9 +23,11 @@ multiple is applied to today's forecast. The same is done on every chart, and th
 The ranges are built to hold about 68 % (typical) and about 95 % (wide) of the closes 5 trading days later. These are
 targets, not results. Results are in the forward record only.
 
-Tested: daily charts of SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META and TSLA. On every other symbol the script shows its
-numbers with a "not tested" note. Known weak spot: the typical range tends to be too narrow in calm markets and too wide in
-volatile ones.
+Tested on past daily prices: SPY, QQQ, IWM, DIA and the large US stocks listed in [VALIDATION.md](VALIDATION.md). The first
+ten symbols were tested together, the other stocks later, one by one. Judged as a group, the 14 of them that are in the
+forward record did not pass every check that the first ten passed; VALIDATION.md says which. Every other symbol shows its
+numbers with a note that it is not on the list; crypto has a note of its own. Known weak spot: the typical range tends to be
+too narrow in calm markets and too wide in volatile ones.
 
 ## Install
 
