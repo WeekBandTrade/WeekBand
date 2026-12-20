@@ -62,7 +62,7 @@ showAudit = input.bool(true, "Band audit table (last 250 daily bars)", group = G
 // off, with no input to turn it on. Every input of the Risk group served only the check, so they are fixed values
 // here and the settings show nothing that does nothing. An update turns the check back on with CHECK_ON = true and
 // brings back the "Risk check", "Panel position" and Risk inputs. Its rules were cut down to four checks
-// after the external review of the same day; they rate a symbol that is not tested grey.
+// after the external review of the same day; they rate a symbol that is not on the list of tested symbols grey.
 const bool CHECK_ON = false
 showChk   = CHECK_ON
 panelPos  = "Top centre / Oben Mitte"
@@ -78,12 +78,13 @@ b2On = showB2 and not lean
 
 // Heikin Ashi, Renko and other non-standard charts report 1D too, but their OHLC are not the real prices
 isDaily = timeframe.isdaily and timeframe.multiplier == 1 and chart.is_standard
-// Two different states. The method calculates on any standard 1D chart. It was tested on daily bars of the ten US stocks
-// and ETFs below. Everything else shows its numbers with a "not tested" note and no status colour. Crypto too: in a
-// market that trades every day 5 daily bars are not a trading week.
-const string TESTED = ",SPY,QQQ,IWM,DIA,AAPL,MSFT,NVDA,AMZN,META,TSLA,"
+// Two different states. The method calculates on any standard 1D chart. On this list are US stocks and ETFs on which it
+// passed a test on past daily prices: the first ten together, the others later, one by one. Every other symbol shows
+// its numbers with a note and no status colour. Crypto too: in a market that trades every day 5 daily bars are not a
+// trading week.
+const string TESTED = ",SPY,QQQ,IWM,DIA,AAPL,MSFT,NVDA,AMZN,META,TSLA,GOOGL,AVGO,LLY,BRK.B,WMT,JPM,MU,V,AMD,XOM,JNJ,MA,ABBV,COST,UNH,PG,HD,CVX,MRK,KO,PEP,BAC,PFE,TMO,CSCO,MCD,ABT,ACN,DHR,ADBE,CRM,NFLX,INTC,QCOM,TXN,ORCL,IBM,NKE,DIS,VZ,CMCSA,WFC,C,GS,MS,AXP,BLK,SCHW,USB,CAT,DE,BA,HON,GE,MMM,UPS,FDX,LMT,RTX,UNP,LOW,SBUX,BKNG,MDT,AMGN,GILD,BMY,CVS,CI,ISRG,SYK,PM,MO,MDLZ,COP,SLB,EOG,NEE,DUK,SO,LIN,AMT,SPG,PLD,AMAT,INTU,NOW,GM,F,"
 testedSym = syminfo.country == "US" and (syminfo.type == "stock" or syminfo.type == "fund") and str.contains(TESTED, "," + syminfo.ticker + ",")
-colWarn = testedSym ? color.orange : color.gray   // no status colour on a symbol that is not tested
+colWarn = testedSym ? color.orange : color.gray   // no status colour on a symbol that is not on the list
 
 // ---------------------------------------------------------------- wording (Simple view and pre-trade check)
 // Every text of the Simple view and the pre-trade check, in English and Swiss German ("ss", "du"), lives here: edit the
@@ -130,7 +131,7 @@ tx(string k) =>
         "earn_note" => isDe ? "Quartalszahlen fallen in dieses 5-Tage-Fenster. Der Bereich kann zu eng sein." : "Earnings fall inside this 5-day window. The range may be too narrow."
         "earn_none" => isDe ? "keine in diesem Fenster" : "none in this window"
         "earn_unknown" => isDe ? "Termin der Quartalszahlen unbekannt" : "Earnings date unknown"
-        "not_tested" => isDe ? "Auf diesem Symbol nicht getestet. Getestet: Tagescharts von SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META und TSLA. Die Zahlen werden trotzdem gezeigt." : "Not tested on this symbol. Tested: daily charts of SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META and TSLA. The numbers are shown anyway."
+        "not_tested" => isDe ? "Dieses Symbol steht nicht auf der Liste der getesteten Symbole. Die Zahlen werden trotzdem gezeigt." : "This symbol is not on the list of tested symbols. The numbers are shown anyway."
         "not_tested_crypto" => isDe ? "Krypto ist nicht getestet: Es wird jeden Tag gehandelt, 5 Tagesbalken sind also keine Handelswoche. Die Zahlen werden trotzdem gezeigt." : "Crypto is not tested: it trades every day, so 5 daily bars are not a trading week. The numbers are shown anyway."
         "not_daily" => isDe ? "Funktioniert nur im Tageschart. Wechsle auf 1D mit Kerzen, Balken oder Linie." : "Works on daily charts only. Switch to 1D with candles, bars or a line."
         "footer" => isDe ? "Zeigt, wo der Schlusskurs in 5 Handelstagen üblicherweise liegt,\nnicht wie weit sich der Kurs unterwegs bewegen kann.\nOb du handeln sollst, sagt es nicht." : "Shows where the close 5 trading days ahead usually lands,\nnot how far the price can move on the way.\nIt does not tell you whether to trade."
@@ -450,7 +451,7 @@ plot(b2On ? b2Lo[H] : na, "±2σ lower (from 5 bars ago)", colB2, 1, display = d
 fill(p1Hi, p1Lo, color.new(color.teal, 92), "±1σ fill")
 
 regimeColor = pct >= EDGE_EXTREME ? color.new(color.red, 82) : pct >= EDGE_HIGH ? color.new(color.orange, 85) : pct >= EDGE_LOW ? color.new(color.gray, 94) : not na(pct) ? color.new(color.blue, 85) : na
-// A symbol that is not tested shows no status colour (decided 2026-12-06); its regime is still named in the warning cell
+// A symbol that is not on the list shows no status colour (decided 2026-12-06); its regime is still named in the warning cell
 bgcolor(bgOn and testedSym ? regimeColor : na, title = "Regime")
 
 // Data Window only: the numbers needed to check the script against the Risk Tool and the reference calculation
@@ -642,8 +643,8 @@ if barstate.islast
     if not isDaily
         warn.cell(0, 0, simple ? tx("not_daily") : "Standard 1D charts only (bars, candles, line).\nSwitch to a 1D candle chart; nothing is computed on " + timeframe.period + (chart.is_standard ? "" : ", non-standard chart type") + ".", text_color = color.yellow, text_size = size.normal)
     else
-        // The method calculates here, but the symbol was not in the test
-        notVal = testedSym ? "" : simple ? wrapText(tx(isCrypto ? "not_tested_crypto" : "not_tested"), 60) : "The method calculates here, but it was not tested on this symbol\n(" + (isCrypto ? "crypto trades every day: 5 daily bars are not a trading week" : "tested: daily SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META, TSLA") + ").\nValues still shown."
+        // The method calculates here, but the symbol is not on the list
+        notVal = testedSym ? "" : simple ? wrapText(tx(isCrypto ? "not_tested_crypto" : "not_tested"), 60) : "Calculated here, but this symbol is not on the list of tested symbols\n(" + (isCrypto ? "crypto trades every day: 5 daily bars are not a trading week" : "the list is in the source code, under TESTED") + ").\nValues still shown."
         if not testedSym or na(lastBar)
             warn.cell(0, 0, (testedSym ? "" : notVal) + (testedSym or not na(lastBar) ? "" : "\n") + (na(lastBar) ? str.format(tx("calibrating"), str.tostring(scores.srt.size()), str.tostring(CAL_N)) : ""), text_color = testedSym ? color.white : color.yellow, text_size = size.small, text_halign = text.align_left)
         if not na(lastBar)
