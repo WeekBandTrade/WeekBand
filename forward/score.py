@@ -18,11 +18,14 @@ time). With move = ln(close on close_date / close on forecast_from):
     no forecast      the indicator had no range for that symbol on forecast_from
 
 A tie counts as inside. Rows are only ever appended, never changed or removed. A symbol whose prices cannot be
-downloaded stays unscored and is tried again on the next run.
+downloaded stays unscored and is tried again on the next run. If it is no longer traded or has a new ticker, that is
+entered by hand too, in DELISTED or RENAMED below: missing prices alone do not tell that from a hole in the price source.
+A forecast whose 5th session comes after the last one in DELISTED gets no row. A forecast under an old ticker is scored
+with the prices of the new one, and its row keeps the old ticker.
 
     uv run forward/score.py [--strict] v2
 
---strict writes nothing and exits 1 if any due row lacks prices (the weekly job uses it: never a partial week).
+--strict writes nothing and exits 1 if any due row still waits for prices (the weekly job uses it: never a partial week).
 A row is judged by the half widths in its own file, so each record is scored against its own method. The folder is a
 single plain name inside forward/ (no path, no link); links and anything but regular files in it are refused, and
 nothing outside it is read or written. The first record, the files directly in forward/, was closed on 2026-12-19:
@@ -48,6 +51,15 @@ RESULTS = "results.csv"
 NY = ZoneInfo("America/New_York")
 HORIZON = 5
 CLOSED: list[str] = []  # full days the exchange closed unexpectedly, such as "2025-01-09": add one as soon as it happens
+# A symbol that is no longer traded or has a new ticker stops the weekly job until it is entered here. The steps:
+# 1. Enter it below. 2. In symbols.csv delete its line or change the ticker in it, with a dated note there. 3. Add a dated
+# note to README.md below "What is tracked", in English and German. 4. uv run --with pandas --with pytest pytest forward
+# 5. Commit and push before the next week's first session opens: after that its forecasts can no longer be written.
+# Ticker: last session with a price at Yahoo, such as {"TWTR": "2022-10-27"}, or "" once Yahoo has dropped all its prices.
+DELISTED: dict[str, str] = {}
+# Every old ticker and the newest one, such as {"FB": "META"}, from the day it is traded, also after a move to another
+# market. If Yahoo has no prices of the newest one from before the change, the old one goes into DELISTED as well.
+RENAMED: dict[str, str] = {}
 COLS = ["forecast_from", "forecast_date", "close_date", "symbol", "close_from", "close_on_date", "move_log", "typical_halfwidth_log",
         "wide_halfwidth_log", "result", "scored_at"]
 
@@ -87,21 +99,31 @@ def download(symbol: str, start: str, end: str) -> pd.Series:
 def score(forecasts: pd.DataFrame, done: set[tuple[str, str]], now: datetime, get=download,
           missing: list[str] | None = None) -> pd.DataFrame:
     """New result rows for the due, unscored forecasts; `get(symbol, start, end)` returns closes by date.
-    Symbols left unscored for lack of prices are added to `missing`."""
+    Rows that still wait for prices are added to `missing`."""
     out = []
     for start, week in forecasts.groupby("forecast_from", sort=False):
         sessions = next_sessions(start)
         day5 = sessions[-1]
         if not due(day5, now):
             continue
-        rows = [r for r in week.itertuples(index=False) if (start, r.symbol) not in done]
+        rows = [r for r in week.itertuples(index=False) if (start, r.symbol) not in done
+                and min(DELISTED.get(s, day5) for s in (r.symbol, RENAMED.get(r.symbol, r.symbol))) >= day5]
         if not rows:
             continue
-        closes = {}
+        closes, asked = {}, {}
         for r in week.itertuples(index=False):  # the scored ones too: they show on which days there were quotes
             if math.isfinite(float(r.typical_halfwidth_log)):
-                c = get(r.symbol, start, (pd.Timestamp(r.forecast_date) + timedelta(days=10)).date().isoformat())
-                closes[r.symbol] = c[(c > 0) & (c < math.inf)]  # an empty or impossible quote is a missing one
+                # An old ticker that had its own prices up to the 5th session is scored with them.
+                ticker = r.symbol if DELISTED.get(r.symbol, "") >= day5 else RENAMED.get(r.symbol, r.symbol)
+                c = get(ticker, start, (pd.Timestamp(r.forecast_date) + timedelta(days=10)).date().isoformat())
+                c = c[(c > 0) & (c < math.inf)]  # an empty or impossible quote is a missing one
+                # A wrong new ticker must not get a row: rows are never changed afterwards.
+                if ticker != r.symbol and start in c.index and abs(math.log(c[start] / r.close)) > 0.1:
+                    print(f"warning: {ticker} closed at {c[start]:.2f} on {start}, the forecast for {r.symbol} starts from "
+                          f"{r.close:.2f}: is the new ticker right?", file=sys.stderr)
+                    c = c.iloc[:0]
+                closes[r.symbol] = c
+                asked[r.symbol] = r.symbol if ticker == r.symbol else f"{r.symbol} as {ticker}"
         # One symbol may lack a session in between, all of them together may not: see the docstring.
         gone = [d for d in sessions if closes and not any(d in c.index for c in closes.values())]
         if gone and missing is not None:
@@ -116,7 +138,7 @@ def score(forecasts: pd.DataFrame, done: set[tuple[str, str]], now: datetime, ge
                 print(f"warning: no closes for {r.symbol} from {start} to its 5th session yet: tried again next run",
                       file=sys.stderr)
                 if missing is not None:
-                    missing.append(f"{start} {r.symbol}")
+                    missing.append(f"{asked.get(r.symbol, r.symbol)} from {start} to {day5}")
                 continue
             if c is not None:
                 c0, c1 = float(c[start]), float(c[day5])
@@ -189,7 +211,8 @@ def _score_folder(name: str, folder: int, strict: bool) -> int:
     new = score(pd.concat(frames, ignore_index=True), set(zip(old["forecast_from"], old["symbol"])), datetime.now(NY),
                 missing=missing)
     if strict and missing:
-        print(f"error: no prices for {', '.join(missing)}: nothing written", file=sys.stderr)
+        print(f"error: no prices for {', '.join(missing)}: nothing written. No longer traded or a new ticker? See the "
+              "steps above DELISTED in score.py", file=sys.stderr)
         return 1
     if new.empty:
         print("nothing to score yet")

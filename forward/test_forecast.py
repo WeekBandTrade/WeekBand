@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 import forecast as f
-from score import classify
+from score import DELISTED, RENAMED, classify
 
 HERE = Path(__file__).resolve().parent
 FROZEN = {  # the first record as it stood when it was closed on 2026-12-19
@@ -17,7 +17,6 @@ FROZEN = {  # the first record as it stood when it was closed on 2026-12-19
     "2026-12-11.csv": "47d0772f0c512b623bf44a8223486aa4fa9ae48a960c247346e9382d0a3569ad",
     "2026-12-18.csv": "094f898ef551bf0d755776b6bc6729b8f9ab3fefa6bc51a15860f96fe08e5bbf",
     "results.csv": "f9e1bdd0bf953f0f2492fca4faf354c57883bd712feebbfab5aa41950141b9e7",
-    "symbols.csv": "31df76b51c8278860840b94370d3c9c4f6df0135b42dbf5a96767460eb21f37f",
 }
 
 
@@ -37,6 +36,11 @@ def test_the_first_record_is_byte_for_byte_unchanged():
     assert {n: hashlib.sha256((HERE / n).read_bytes()).hexdigest() for n in FROZEN} == FROZEN
     weeks = {p.name for p in HERE.glob("[0-9]*.csv")}
     assert weeks == {n for n in FROZEN if n[0] == "2"}  # no week is added to it either
+
+
+def test_the_list_changes_only_by_what_score_py_lists():
+    first, now = (pd.read_csv(HERE / n, comment="#")["symbol"].tolist() for n in ("v2/2026-12-18.csv", "symbols.csv"))
+    assert len(first) == 23 and now == [s for s in (RENAMED.get(s, s) for s in first) if s not in DELISTED]
 
 
 def test_the_first_record_was_scored_against_its_own_ranges():

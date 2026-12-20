@@ -36,7 +36,7 @@ def test_score_skips_done_rows_and_rows_without_prices():
     missing = []
     out = score(f, {("2026-12-04", "SPY")}, datetime(2026, 12, 12, 9, tzinfo=NY), get, missing)
     assert out["symbol"].tolist() == ["AAPL", "NEW"]  # SPY already scored, XYZ has no prices yet
-    assert missing == ["2026-12-04 XYZ"]
+    assert missing == ["XYZ from 2026-12-04 to 2026-12-11"]
     assert math.isclose(out.loc[0, "move_log"], math.log(1.06)) and out.loc[0, "result"] == "inside wide"
     assert out.loc[1, "result"] == "no forecast"
     assert out.loc[0, "close_date"] == "2026-12-11"
@@ -115,7 +115,53 @@ def test_one_missing_quote_never_moves_or_invents_a_result(quote):
         out = score(f, set(), now, lambda sym, *a: {"AAPL": aapl, "SPY": spy}[sym], missing)
         assert out["symbol"].tolist() == scored and set(out["close_date"]) == {"2026-12-28"}
         assert set(out["result"]) == {"inside typical"}
-        assert missing == ([] if "AAPL" in scored else ["2026-12-18 AAPL"])
+        assert missing == ([] if "AAPL" in scored else ["AAPL from 2026-12-18 to 2026-12-28"])
+
+
+def _pair(symbol):
+    """A week of `symbol` and SPY that is due, and closes for it."""
+    f = pd.DataFrame({"symbol": [symbol, "SPY"], "forecast_from": ["2026-12-18"] * 2, "forecast_date": ["2026-12-28"] * 2,
+                      "close": [100.5] * 2, "typical_halfwidth_log": [0.03] * 2, "wide_halfwidth_log": [0.07] * 2})
+    days = ["2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28"]
+    return f, pd.Series([100.0, 1, 1, 1, 1, 105.0], index=days), datetime(2027, 1, 2, 9, tzinfo=NY)
+
+
+def test_a_symbol_no_longer_traded_stops_the_job_only_until_it_is_listed(monkeypatch):
+    f, full, now = _pair("GONE")
+    prices = {"GONE": full.iloc[:3], "SPY": full}  # last traded on 22 December
+    assert score(f, set(), now, lambda s, *a: prices[s], missing := [])["symbol"].tolist() == ["SPY"]
+    assert missing == ["GONE from 2026-12-18 to 2026-12-28"]
+    monkeypatch.setattr("score.DELISTED", {"GONE": "2026-12-28"})  # traded up to the 5th session: its close is still due
+    assert score(f, set(), now, lambda s, *a: prices[s], missing := [])["symbol"].tolist() == ["SPY"] and len(missing) == 1
+    for last in ("2026-12-22", ""):  # "": the source has dropped all its prices
+        monkeypatch.setattr("score.DELISTED", {"GONE": last})
+        assert score(f, set(), now, lambda s, *a: prices[s], missing := [])["symbol"].tolist() == ["SPY"] and missing == []
+    # That week is over: later runs do not even ask for its prices, so a hole in them cannot stop the job either.
+    assert score(f, {("2026-12-18", "SPY")}, now, lambda *a: pytest.fail("asked for prices"), missing).empty and missing == []
+    # A closure is still a closure, and a price the source repeats after the last day is not a result.
+    assert score(f, set(), now, lambda *a: full.drop("2026-12-23"), missing).empty and missing[0].startswith("2026-12-23 for any")
+    assert score(f, set(), now, lambda *a: full)["symbol"].tolist() == ["SPY"]
+
+
+def test_after_a_new_ticker_the_old_forecast_is_scored_with_its_prices(monkeypatch):
+    f, full, now = _pair("OLD")
+    prices = {"NEW": full, "SPY": full}
+    monkeypatch.setattr("score.RENAMED", {"OLD": "NEW"})
+    out = score(f, set(), now, lambda s, *a: prices[s], missing := [])
+    assert out["symbol"].tolist() == ["OLD", "SPY"] and out["result"].tolist() == ["inside wide"] * 2 and missing == []
+    prices["NEW"] = full * 2  # another company's prices, after a typo: its row would stay in the record for good
+    assert score(f, set(), now, lambda s, *a: prices[s], missing)["symbol"].tolist() == ["SPY"]
+    assert missing == ["OLD as NEW from 2026-12-18 to 2026-12-28"]
+    # No prices from before the change, or the new one is no longer traded either: no row, and the others go on.
+    for prices["NEW"], delisted in ((full.iloc[2:], {"OLD": "2026-12-21"}), (full.iloc[:3], {"NEW": "2026-12-22"})):
+        assert len(score(f, set(), now, lambda s, *a: prices[s], missing := [])) == len(missing) == 1
+        with monkeypatch.context() as m:
+            m.setattr("score.DELISTED", delisted)
+            assert score(f, set(), now, lambda s, *a: prices[s], missing := [])["symbol"].tolist() == ["SPY"] and missing == []
+    # The old ticker had its own prices up to the 5th session: they count, whatever the new one has.
+    prices["OLD"] = full
+    monkeypatch.setattr("score.DELISTED", {"OLD": "2026-12-28"})
+    assert score(f, set(), now, lambda s, *a: prices[s])["symbol"].tolist() == ["OLD", "SPY"]
 
 
 def test_a_symbol_listed_twice_is_scored_once():
@@ -160,6 +206,26 @@ def test_a_folder_scores_only_its_own_record(tree, monkeypatch):
     before = (sub / "results.csv").read_bytes()
     assert _run(s, monkeypatch, "v2") == 0  # nothing new: appended rows only, never rewritten
     assert (sub / "results.csv").read_bytes() == before
+
+
+def test_strict_names_the_symbol_and_the_remedy_and_writes_nothing(tree, monkeypatch, capsys):
+    s, top = tree
+    f, full, _ = _pair("BRK-B")
+    f.to_csv(top / "v2" / "2026-12-18.csv", index=False)  # after a holiday week two weeks are scored together
+    f.assign(forecast_from="2026-12-24", forecast_date="2027-01-04").to_csv(top / "v2" / "2026-12-24.csv", index=False)
+    full = pd.concat([full, pd.Series(1.0, index=["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04"])])
+    real = s.score
+    monkeypatch.setattr(s, "score", lambda f, done, now, missing: real(
+        f, done, datetime(2027, 1, 9, 9, tzinfo=NY), lambda sym, *a: full if sym == "SPY" else full.iloc[:0], missing))
+    assert _run(s, monkeypatch, "--strict", "v2") == 1
+    last = capsys.readouterr().err.splitlines()[-1]  # the weekly job shows this line
+    assert "BRK-B from 2026-12-18 to 2026-12-28, BRK-B from 2026-12-24 to 2027-01-04" in last and last.endswith("the steps above DELISTED in score.py")
+    assert len("scoring: " + last) <= 200  # longer notifications are cut off
+    assert not (top / "v2" / "results.csv").exists()
+    monkeypatch.setattr(s, "DELISTED", {"BRK-B": "2026-12-17"})
+    for _ in range(2):  # the second run finds nothing left to do
+        assert _run(s, monkeypatch, "--strict", "v2") == 0
+        assert pd.read_csv(top / "v2" / "results.csv")["symbol"].tolist() == ["SPY", "SPY"]
 
 
 def test_an_empty_folder_has_nothing_to_score(tree, monkeypatch):

@@ -46,12 +46,15 @@ that session; a forecast file is never edited after it is published. A symbol ne
 a range; until then its row has none. The chart uses TradingView's prices: where the two sources report a
 different price for a day, the range differs a little too.
 
-**How it is scored.** [score.py](score.py) runs after the 5th session (`uv run forward/score.py v2`) and appends one row
+**How it is scored.** [score.py](score.py) runs after the 5th session (`uv run forward/score.py --strict v2`) and appends one row
 per forecast to `v2/results.csv`, always against the ranges in that forecast's own file. The move is the change from the
 first close to the close on the 5th trading day after it (`close_date`: `forecast_date`, or later if the exchange closed
 unexpectedly), on dividend-adjusted prices, so a dividend paid in between counts as part of the move. Note of 20 December
 2026: such a closure counts once its day is listed in score.py (`CLOSED`). Until then that week is not scored, because
-missing quotes alone do not tell a closure from a gap at the price source.
+missing quotes alone do not tell a closure from a gap at the price source. The same goes for a symbol that is no longer
+traded or has a new ticker: the week waits until that is listed there too (`DELISTED`, `RENAMED`). If there is no price for
+the 5th session because trading ended before it or the price source removed the history, the forecast gets no row, and that
+week does not count in the reviews below.
 
 | Result | Meaning |
 |--------|---------|
@@ -259,13 +262,16 @@ vor dieser Sitzung eingecheckt und hochgeladen und danach nie mehr geändert. Ei
 Tagesbalken, bevor die Methode einen Bereich angibt; bis dahin hat seine Zeile keinen. Der Chart rechnet mit den Kursen
 von TradingView: Wo die beiden Quellen für einen Tag verschiedene Kurse melden, weicht auch der Bereich etwas ab.
 
-**Wie bewertet wird.** [score.py](score.py) läuft nach dem 5. Handelstag (`uv run forward/score.py v2`) und hängt pro
+**Wie bewertet wird.** [score.py](score.py) läuft nach dem 5. Handelstag (`uv run forward/score.py --strict v2`) und hängt pro
 Prognose eine Zeile an `v2/results.csv` an, immer gemessen an den Bereichen in der Datei dieser Prognose. Die Bewegung
 ist die Veränderung vom ersten Schlusskurs zum Schlusskurs am 5. Handelstag danach (`close_date`: `forecast_date`, oder
 später, falls die Börse unerwartet geschlossen war), auf dividendenbereinigten Kursen; eine Dividende dazwischen zählt
 also zur Bewegung. Notiz vom 20. Dezember
 2026: Eine solche Schliessung zählt, sobald ihr Tag in score.py eingetragen ist (`CLOSED`). Bis dahin wird die Woche nicht
-bewertet, denn fehlende Kurse allein unterscheiden eine Schliessung nicht von einer Lücke bei der Kursquelle.
+bewertet, denn fehlende Kurse allein unterscheiden eine Schliessung nicht von einer Lücke bei der Kursquelle. Dasselbe
+gilt für ein Symbol, das nicht mehr gehandelt wird oder einen neuen Ticker hat: Die Woche wartet, bis auch das dort
+eingetragen ist (`DELISTED`, `RENAMED`). Gibt es für den 5. Handelstag keinen Kurs, weil der Handel vorher endete oder die
+Kursquelle die Kurse gelöscht hat, bekommt die Prognose keine Zeile, und die Woche zählt bei den Prüfungen unten nicht mit.
 
 | Ergebnis | Bedeutung |
 |----------|-----------|

@@ -109,7 +109,8 @@ def main() -> int:
     try:
         df = rows(last, forecast_date, {s: download(s, last) for s in symbols})
     except (ValueError, KeyError) as exc:
-        sys.exit(f"{exc}: nothing written, try again later")
+        sys.exit(f"{exc}: nothing written, try again later. No longer traded or a new ticker? See the steps above "
+                 "DELISTED in score.py")
     if plan(pd.Timestamp.now(tz="UTC")) != (last, forecast_date):  # the download took time: still before the same open?
         sys.exit("too late: this week has started while the script was running. Nothing written")
     if target.parent.is_symlink():
