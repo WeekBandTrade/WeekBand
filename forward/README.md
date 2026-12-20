@@ -61,8 +61,44 @@ missing quotes alone do not tell a closure from a gap at the price source.
 A close exactly on a boundary counts as inside. The targets are 68 % inside the typical range and 95 % inside the wide
 range. Whether the ranges meet them is what this record is for. Rows are only appended: misses stay in the file forever.
 
-**When the record is reviewed.** No review rule is set yet. If one is added here, it carries its date and counts only for
-weeks scored after that date. A single week is never judged: the 23 prices often move together.
+**When the record is reviewed.** Set on 20 December 2026, before any week of this record was scored, and not changed
+afterwards. A single week is never judged: the 23 prices often move together. There are two reviews, after the first 26
+and after the first 52 scored weeks, counted from the forecasts of 18 December 2026. If the percentage inside either
+range is outside these limits, the method is examined:
+
+| After | Inside typical | Inside wide |
+|-------|----------------|-------------|
+| 26 weeks | 60 % to 76 % | 91 % to 99 % |
+| 52 weeks | 62 % to 74 % | 92 % to 98 % |
+
+Where the limits come from: the middle is the target, 68 % or 95 %, not a test result. The room on both sides is 8 and 4
+points after 26 weeks, 6 and 3 points after 52. Only this room comes from past prices, from how much the weekly
+percentages of these 23 symbols swing. That calculation assumes a method that meets its targets, so it says nothing
+about how well the ranges really do. Even such a method would end up outside a limit by chance in about 8 of 100 cases,
+both reviews taken together. Small misses can go unnoticed: a typical range that really holds 60 % of the closes would
+end up outside its limits in about 8 of 10 cases, one that holds 64 % in only about 3 of 10. Percentages inside the
+limits do not prove that the method is right.
+
+How the percentages are calculated:
+- A week counts as scored once `v2/results.csv` has a row for every symbol in that week's forecast file. Each review
+  uses `v2/results.csv` from the first commit on main with at least 26 (then 52) such weeks, and the first 26 (then 52)
+  of them by `forecast_from`. A week that was missed or never completed does not count, so the review comes later.
+- Rows with the result `inside typical`, `inside wide` or `outside` count, rows with `no forecast` do not. The
+  percentage inside the typical range is the `inside typical` rows divided by all counted rows. For the wide range it is
+  `inside typical` plus `inside wide`, divided by the same number. Rows of the first record never count.
+- Percentages are compared unrounded. One exactly on a limit is inside.
+
+What happens next:
+- Both percentages get a dated note here within 14 days of that commit, whether they are inside the limits or not. If
+  the method is examined, the note later also says what was found and whether the method stays or changes.
+- A review never edits a published forecast or `v2/results.csv`.
+- A change to how the ranges are calculated, how a row is scored, where the prices come from or which symbols are
+  tracked ends this record and starts a new one. If the record ends before a review, its percentages up to then still
+  get a dated note here.
+- One exception: a symbol that is no longer traded leaves the list and is not replaced. If only its ticker changes, it
+  goes on under the new one. A forecast already published under the old ticker is then scored with the prices of the new
+  one, and its row keeps the old ticker. Either way there is a dated note here.
+- After 52 weeks the record goes on, but this rule has no further review.
 
 ### First record (closed)
 
@@ -238,8 +274,47 @@ bewertet, denn fehlende Kurse allein unterscheiden eine Schliessung nicht von ei
 Ein Schlusskurs genau auf einer Grenze zählt als innerhalb. Die Ziele sind 68 % im üblichen und 95 % im weiten Bereich.
 Ob die Bereiche sie erreichen, soll diese Bilanz zeigen. Zeilen werden nur angehängt: Fehltreffer bleiben für immer stehen.
 
-**Wann die Bilanz geprüft wird.** Noch ist keine Prüfregel festgelegt. Kommt hier eine dazu, trägt sie ihr Datum und gilt nur
-für Wochen, die danach bewertet werden. Eine einzelne Woche wird nie beurteilt: Die 23 Kurse bewegen sich oft gemeinsam.
+**Wann die Bilanz geprüft wird.** Festgelegt am 20. Dezember 2026, bevor eine Woche dieser Bilanz bewertet war, und
+danach nicht mehr geändert. Eine einzelne Woche wird nie beurteilt: Die 23 Kurse bewegen sich oft gemeinsam. Es gibt
+zwei Prüfungen, nach den ersten 26 und nach den ersten 52 bewerteten Wochen, gezählt ab den Prognosen vom 18. Dezember
+2026. Liegt der Anteil in einem der beiden Bereiche ausserhalb dieser Grenzen, wird die Methode untersucht:
+
+| Nach | Im üblichen Bereich | Im weiten Bereich |
+|------|---------------------|-------------------|
+| 26 Wochen | 60 % bis 76 % | 91 % bis 99 % |
+| 52 Wochen | 62 % bis 74 % | 92 % bis 98 % |
+
+Woher die Grenzen kommen: Die Mitte ist das Ziel, 68 % oder 95 %, kein Testergebnis. Der Spielraum auf beiden Seiten
+beträgt 8 und 4 Punkte nach 26 Wochen, 6 und 3 Punkte nach 52. Nur er stammt aus vergangenen Kursen, nämlich daraus, wie
+stark die Wochenanteile dieser 23 Symbole schwanken. Diese Rechnung geht von einer Methode aus, die ihre Ziele erreicht.
+Sie sagt also nichts darüber, wie gut die Bereiche wirklich sind. Auch eine solche Methode läge in etwa 8 von 100 Fällen
+zufällig ausserhalb einer Grenze, beide Prüfungen zusammengenommen. Kleine Abweichungen können unbemerkt bleiben: Ein
+üblicher Bereich, der in Wirklichkeit 60 % der Schlusskurse enthält, läge in etwa 8 von 10 Fällen ausserhalb seiner
+Grenzen, einer mit 64 % nur in etwa 3 von 10. Anteile innerhalb der Grenzen beweisen nicht, dass die Methode stimmt.
+
+So wird gezählt:
+- Eine Woche zählt als bewertet, sobald in `v2/results.csv` für jedes Symbol aus der Prognosedatei dieser Woche eine
+  Zeile steht. Jede Prüfung nutzt `v2/results.csv` aus dem ersten Commit auf main mit mindestens 26 (dann 52) solchen
+  Wochen, und davon die ersten 26 (dann 52) nach `forecast_from`. Eine verpasste oder nie vollständig bewertete Woche
+  zählt nicht, die Prüfung kommt dann später.
+- Zeilen mit dem Ergebnis `inside typical`, `inside wide` oder `outside` zählen, Zeilen mit `no forecast` nicht. Der
+  Anteil im üblichen Bereich sind die Zeilen mit `inside typical`, geteilt durch alle gezählten Zeilen. Der Anteil im
+  weiten Bereich ist `inside typical` plus `inside wide`, geteilt durch dieselbe Zahl. Zeilen der ersten Bilanz zählen
+  nie.
+- Verglichen wird ungerundet. Ein Anteil genau auf einer Grenze liegt innerhalb.
+
+Was danach passiert:
+- Beide Anteile bekommen hier innerhalb von 14 Tagen nach diesem Commit eine datierte Notiz, egal ob sie innerhalb der
+  Grenzen liegen oder nicht. Wird die Methode untersucht, steht in der Notiz später auch, was gefunden wurde und ob die
+  Methode bleibt oder sich ändert.
+- Eine Prüfung ändert nie eine veröffentlichte Prognose oder `v2/results.csv`.
+- Ändert sich, wie die Bereiche berechnet werden, wie eine Zeile bewertet wird, woher die Kurse kommen oder welche
+  Symbole verfolgt werden, endet diese Bilanz und eine neue beginnt. Endet sie vor einer Prüfung, bekommen ihre Anteile
+  bis dahin trotzdem hier eine datierte Notiz.
+- Eine Ausnahme: Ein Symbol, das nicht mehr gehandelt wird, fällt aus der Liste und wird nicht ersetzt. Ändert sich nur
+  sein Kürzel, läuft es unter dem neuen weiter. Eine schon unter dem alten Kürzel veröffentlichte Prognose wird dann mit
+  den Kursen des neuen bewertet, und ihre Zeile behält das alte Kürzel. Beides bekommt hier eine datierte Notiz.
+- Nach 52 Wochen läuft die Bilanz weiter, diese Regel sieht aber keine weitere Prüfung vor.
 
 ### Erste Bilanz (abgeschlossen)
 
