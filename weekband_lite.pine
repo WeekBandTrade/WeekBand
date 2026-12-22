@@ -442,12 +442,12 @@ earnUnknown = syminfo.type == "stock" and na(nextEarn)
 // Bands made 5 bars ago, drawn where their 5-day window ends: compare them with the close of this bar.
 colB1 = color.new(color.teal, 0)
 colB2 = color.new(color.purple, 0)
-// The four band values stay off the legend line (the check panel covered them on a small window): they are on the
-// price axis and in the Data Window
-p1Hi = plot(showB1 ? b1Hi[H] : na, "±1σ upper (from 5 bars ago)", colB1, 1, display = display.all - display.status_line)
-p1Lo = plot(showB1 ? b1Lo[H] : na, "±1σ lower (from 5 bars ago)", colB1, 1, display = display.all - display.status_line)
-plot(b2On ? b2Hi[H] : na, "±2σ upper (from 5 bars ago)", colB2, 1, display = display.all - display.status_line)
-plot(b2On ? b2Lo[H] : na, "±2σ lower (from 5 bars ago)", colB2, 1, display = display.all - display.status_line)
+// The four band values are in the Data Window only: the check panel covered them in the legend line on a small window, and
+// a label on the price axis showed the range from 5 bars ago as if it were today's
+p1Hi = plot(showB1 ? b1Hi[H] : na, "±1σ upper (from 5 bars ago)", colB1, 1, display = display.pane + display.data_window)
+p1Lo = plot(showB1 ? b1Lo[H] : na, "±1σ lower (from 5 bars ago)", colB1, 1, display = display.pane + display.data_window)
+plot(b2On ? b2Hi[H] : na, "±2σ upper (from 5 bars ago)", colB2, 1, display = display.pane + display.data_window)
+plot(b2On ? b2Lo[H] : na, "±2σ lower (from 5 bars ago)", colB2, 1, display = display.pane + display.data_window)
 fill(p1Hi, p1Lo, color.new(color.teal, 92), "±1σ fill")
 
 regimeColor = pct >= EDGE_EXTREME ? color.new(color.red, 82) : pct >= EDGE_HIGH ? color.new(color.orange, 85) : pct >= EDGE_LOW ? color.new(color.gray, 94) : not na(pct) ? color.new(color.blue, 85) : na

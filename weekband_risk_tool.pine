@@ -556,12 +556,12 @@ if wlOn and isDaily and barstate.isconfirmed
 colB1 = color.new(color.teal, 0)
 colB2 = color.new(color.purple, 0)
 
-// The four band values stay off the legend line (the check panel covered them on a small window): they are on the
-// price axis and in the Data Window
-p1Hi = plot(showB1 ? b1Hi[H] : na, "±1σ upper (from 5 bars ago)", colB1, 1, display = display.all - display.status_line)
-p1Lo = plot(showB1 ? b1Lo[H] : na, "±1σ lower (from 5 bars ago)", colB1, 1, display = display.all - display.status_line)
-plot(b2On ? b2Hi[H] : na, "±2σ upper (from 5 bars ago)", colB2, 1, display = display.all - display.status_line)
-plot(b2On ? b2Lo[H] : na, "±2σ lower (from 5 bars ago)", colB2, 1, display = display.all - display.status_line)
+// The four band values are in the Data Window only: the check panel covered them in the legend line on a small window, and
+// a label on the price axis showed the range from 5 bars ago as if it were today's
+p1Hi = plot(showB1 ? b1Hi[H] : na, "±1σ upper (from 5 bars ago)", colB1, 1, display = display.pane + display.data_window)
+p1Lo = plot(showB1 ? b1Lo[H] : na, "±1σ lower (from 5 bars ago)", colB1, 1, display = display.pane + display.data_window)
+plot(b2On ? b2Hi[H] : na, "±2σ upper (from 5 bars ago)", colB2, 1, display = display.pane + display.data_window)
+plot(b2On ? b2Lo[H] : na, "±2σ lower (from 5 bars ago)", colB2, 1, display = display.pane + display.data_window)
 fill(p1Hi, p1Lo, color.new(color.teal, 92), "±1σ fill")
 
 regimeColor = pct >= EDGE_EXTREME ? color.new(color.red, 82) : pct >= EDGE_HIGH ? color.new(color.orange, 85) : pct >= EDGE_LOW ? color.new(color.gray, 94) : not na(pct) ? color.new(color.blue, 85) : na
@@ -843,7 +843,7 @@ if barstate.islast
             if lvlOn and userStop
                 r := tbl.row(r, tx("your_stop"), fmtPx(stopPx) + (stopInside ? "\n" + tx("inside_band") : ""))
             if sizerOn
-                r := tbl.row(r, str.format(tx("size_with"), fmtNum(account, "#,###.##"), accCcy, fmtNum(riskPct, fmt)) + (na(lastBar) ? "" : "\n" + sizeFor() + (useQty > 0 ? "\n" + tx("size_gap") : "")), sizeText(), posTip)
+                r := tbl.row(r, str.format(tx("size_with"), fmtNum(account, "#,###.##"), accCcy, fmtNum(riskPct, fmt)) + (na(lastBar) or fcStale ? "" : "\n" + sizeFor() + (useQty > 0 ? "\n" + tx("size_gap") : "")), sizeText(), posTip)
             if earnRow
                 tbl.cell(0, r, tx("earn_row"), text_color = color.white, text_halign = text.align_left, text_size = size.small, tooltip = earnTip)
                 tbl.cell(1, r, wrapText(earnText, 40), text_color = earnCol, text_size = size.small, tooltip = earnTip)
@@ -864,7 +864,7 @@ if barstate.islast
             if sizerOn
                 // The same size as the Simple view (sizeQty): rounded down to the step and capped at the account
                 noSize = fcStale ? "n/a: forecast out of date" : na(lastBar) ? "n/a" : na(chkFx) ? "n/a: no rate " + accCcy + " to " + syminfo.currency : na(useQty) ? "n/a: the stop is not on the loss side of the entry" : not (riskQty(useEntry, useStop) > 0) ? "Account too small for " + str.tostring(nz(chkStep, 1), "#.########") + " unit at " + str.tostring(riskPct, fmt) + " % risk" : not (useQty > 0) ? "n/a: the smallest size costs more than the account" : ""
-                if not na(lastBar)
+                if not na(lastBar) and not fcStale
                     r := tbl.row(r, "Size worked out for", direction + ", entry " + fmtPx(useEntry) + (entryIn > 0 ? " (typed, last close " + fmtPx(lastClose) + ")" : " (last close)") + ", stop " + fmtPx(useStop) + (userStop ? " (typed)" : " (range edge)"))
                 r := tbl.row(r, userStop or na(lastBar) ? "Units" : "Units (stop at range " + (isLong ? "low " : "high ") + fmtPx(chkEdge) + ")", noSize != "" ? noSize : str.tostring(useQty, "#.########"))
                 r := tbl.row(r, "Position value", noSize != "" ? "n/a" : str.tostring(usePosAcc, fmt) + " " + accCcy, posTip)
