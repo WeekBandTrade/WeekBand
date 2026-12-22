@@ -46,13 +46,13 @@ repository's history, and we no longer use those figures.
 - **The script against the reference:** the Pine script was run offline on the full history of the first ten symbols and of
   ABBV, AVGO and JPM. It gives the same ranges as the reference calculation in Python.
   [forward/forecast.py](forward/forecast.py) uses the same method.
-- **On TradingView:** eleven ranges on single past days were compared on the chart on 19 December 2026. Nine matched within
-  1 %. DIA (18 December 2026) was about 3 % off and IWM (17 December 2026) about 9 %: the two price sources report different
-  opening prices for 17 December, and the ranges differ with them.
+- **On TradingView:** eleven ranges on single past days were compared on the chart on 19 December 2026. Nine matched
+  almost exactly. DIA on 18 December 2026 differed slightly and IWM on 17 December 2026 clearly: the two price sources report
+  different opening prices for 17 December, and the ranges differ with them.
 
 ## What this does not show
 
-- **Not that it beats simpler methods.** In the first test, the only one that compared methods, other standard volatility
+- **Not that it beats simpler methods.** In the first test, the only one of the two that compared methods, other standard volatility
   methods, scaled the same way, did about as well. The scaling on the chart's own history is what brings the ranges close to
   their targets on average.
 - **Not equal accuracy at all times.** The typical range tends to be too narrow in calm markets and too wide in volatile ones.
