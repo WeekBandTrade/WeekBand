@@ -3,7 +3,8 @@
 # one share class per company (Alphabet: GOOGL). Source: companiesmarketcap.com, "Largest American companies".
 # Left out: SpaceX (SPCX, listed 2026-06-12) and Anthropic (ANT, listed 2026-11-19): too little history, no forecast.
 # Symbols are Yahoo Finance tickers; on TradingView BRK-B is BRK.B.
-# The list changes only if a symbol is no longer traded or gets a new ticker (steps: score.py). Each change is noted below.
+# Until 2026-12-22 this line said that the list never changes. Since then: it changes only if a symbol is no longer traded or
+# gets a new ticker (steps: score.py). Each change gets a dated note below this line.
 # 2026-12-06: SpaceX (SPCX) and Anthropic (ANT) stay excluded for good, also once they have enough history for a forecast.
 symbol,name,market_cap_usd_bn
 SPY,SPDR S&P 500 ETF,

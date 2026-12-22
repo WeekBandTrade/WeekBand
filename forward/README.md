@@ -51,10 +51,10 @@ per forecast to `v2/results.csv`, always against the ranges in that forecast's o
 first close to the close on the 5th trading day after it (`close_date`: `forecast_date`, or later if the exchange closed
 unexpectedly), on dividend-adjusted prices, so a dividend paid in between counts as part of the move. Note of 20 December
 2026: such a closure counts once its day is listed in score.py (`CLOSED`). Until then that week is not scored, because
-missing quotes alone do not tell a closure from a gap at the price source. The same goes for a symbol that is no longer
-traded or has a new ticker: the week waits until that is listed there too (`DELISTED`, `RENAMED`). If there is no price for
-the 5th session because trading ended before it or the price source removed the history, the forecast gets no row, and that
-week does not count in the reviews below.
+missing quotes alone do not tell a closure from a gap at the price source. Note of 22 December 2026, before the first
+result of this record: the same goes for a symbol that is no longer traded or has a new ticker. The week waits until that is
+listed there too (`DELISTED`, `RENAMED`). If there is no price for the 5th session because trading ended before it or the
+price source removed the history, the forecast gets no row, and that week does not count in the reviews below.
 
 | Result | Meaning |
 |--------|---------|
@@ -268,10 +268,11 @@ ist die Veränderung vom ersten Schlusskurs zum Schlusskurs am 5. Handelstag dan
 später, falls die Börse unerwartet geschlossen war), auf dividendenbereinigten Kursen; eine Dividende dazwischen zählt
 also zur Bewegung. Notiz vom 20. Dezember
 2026: Eine solche Schliessung zählt, sobald ihr Tag in score.py eingetragen ist (`CLOSED`). Bis dahin wird die Woche nicht
-bewertet, denn fehlende Kurse allein unterscheiden eine Schliessung nicht von einer Lücke bei der Kursquelle. Dasselbe
-gilt für ein Symbol, das nicht mehr gehandelt wird oder einen neuen Ticker hat: Die Woche wartet, bis auch das dort
-eingetragen ist (`DELISTED`, `RENAMED`). Gibt es für den 5. Handelstag keinen Kurs, weil der Handel vorher endete oder die
-Kursquelle die Kurse gelöscht hat, bekommt die Prognose keine Zeile, und die Woche zählt bei den Prüfungen unten nicht mit.
+bewertet, denn fehlende Kurse allein unterscheiden eine Schliessung nicht von einer Lücke bei der Kursquelle. Notiz vom
+22. Dezember 2026, vor dem ersten Ergebnis dieser Aufzeichnung: Dasselbe gilt für ein Symbol, das nicht mehr gehandelt wird
+oder einen neuen Ticker hat. Die Woche wartet, bis auch das dort eingetragen ist (`DELISTED`, `RENAMED`). Gibt es für den
+5. Handelstag keinen Kurs, weil der Handel vorher endete oder die Kursquelle die Kurse gelöscht hat, bekommt die Prognose
+keine Zeile, und die Woche zählt bei den Prüfungen unten nicht mit.
 
 | Ergebnis | Bedeutung |
 |----------|-----------|
