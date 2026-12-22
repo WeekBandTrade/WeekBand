@@ -47,8 +47,8 @@ repository's history, and we no longer use those figures.
   ABBV, AVGO and JPM. It gives the same ranges as the reference calculation in Python.
   [forward/forecast.py](forward/forecast.py) uses the same method.
 - **On TradingView:** eleven ranges on single past days were compared on the chart on 19 December 2026. Nine matched
-  almost exactly. DIA on 18 December 2026 differed slightly and IWM on 17 December 2026 clearly: the two price sources report
-  different opening prices for 17 December, and the ranges differ with them.
+  almost exactly and DIA on 18 December 2026 differed slightly. IWM on 17 December 2026 was outside the tolerance set
+  beforehand. The two price sources report different opening prices for 17 December, and these ranges differ with them.
 
 ## What this does not show
 
@@ -56,8 +56,8 @@ repository's history, and we no longer use those figures.
   methods, scaled the same way, did about as well. The scaling on the chart's own history is what brings the ranges close to
   their targets on average.
 - **Not equal accuracy at all times.** The typical range tends to be too narrow in calm markets and too wide in volatile ones.
-- **Not the first test.** In an earlier study of ours, with rules also set beforehand, this method met four of five criteria
-  and was not accepted: closes inside and outside the typical range did not follow each other at random.
+- **Not accepted in an earlier study.** With rules also set beforehand, this method met four of five criteria there and was
+  not accepted: closes inside and outside the typical range did not follow each other at random.
 - **Not a blind test.** The test years had been looked at in earlier studies. The formula was chosen in one of them, on
   prices of every symbol on the list except DIA.
 - **Not much about a single symbol.** For a stock tested one by one, being on the list means that the scaling on the chart's
