@@ -31,7 +31,7 @@ ETFs. Whether the new method does better from here on is what its record will sh
 method was tested beforehand on ten symbols: SPY, QQQ, IWM, DIA, AAPL, MSFT, NVDA, AMZN, META and TSLA. Nine of them are
 on the list (all but DIA). The other 14 symbols of the list were tested on past prices on 20 December 2026, after the first
 forecast of this record. Judged as a group, they did not pass every check that the first ten passed
-([VALIDATION.md](../VALIDATION.md)). WeekBand Lite has computed its ranges with the same method since 20 December 2026.
+([VALIDATION.md](../VALIDATION.md)). WeekBand Lite now computes its ranges with the same method.
 
 **The forecasts.** [forecast.py](forecast.py) writes `v2/YYYY-MM-DD.csv` after the week's last close, one row per symbol,
 from Yahoo Finance prices:
@@ -174,7 +174,7 @@ count only for the `pooled` factors.
 
 Each file has the main record's columns plus `pair` (which factors were used) and `report_date`: the first report date
 on or after the forecast day, as a New York date, as listed in Yahoo Finance's earnings calendar at the time of the
-successful run that made the file (scheduled Saturday to Monday 12:45 Zurich time, or a later run by hand before the
+successful run that made the file (scheduled from Saturday to a few hours before Monday's open, or a later run by hand before the
 cut-off); empty if none is listed. Whether a stock had a report in the 400 days before is read from the same answer. A
 listed date can be an estimate; a date that moves later, or a report that comes late, is not corrected. A report date
 that is not a trading day does not mark a window (it still counts for the 400 days), so `report_date` can show such a
@@ -247,7 +247,7 @@ Freitag), die 5-Tage-Prognose der aktuellen Methode für dieselbe feste Liste vo
 AMZN, META und TSLA. Neun davon stehen auf der Liste (alle ausser DIA). Die anderen 14 Symbole der Liste wurden
 am 20. Dezember 2026 an vergangenen Kursen getestet, nach der ersten Prognose dieser Bilanz. Als Gruppe haben sie nicht jede
 Prüfung bestanden, die die ersten zehn bestanden haben ([VALIDATION.md](../VALIDATION.md)). WeekBand Lite berechnet seine
-Bereiche seit dem 20. Dezember 2026 mit derselben Methode.
+Bereiche jetzt mit derselben Methode.
 
 **Die Prognosen.** [forecast.py](forecast.py) schreibt nach dem letzten Schlusskurs der Woche `v2/JJJJ-MM-TT.csv`, eine
 Zeile pro Symbol, mit Kursen von Yahoo Finance:
@@ -403,7 +403,7 @@ zugeordnet nach den endgültig gemeldeten Berichtsdaten; die übrigen 2'149 zäh
 
 Jede Datei hat die Spalten der Hauptbilanz und dazu `pair` (welche Faktoren galten) und `report_date`: das erste
 Berichtsdatum am oder nach dem Prognosetag, als New Yorker Datum, wie es im Berichtskalender von Yahoo Finance beim
-erfolgreichen Lauf stand, der die Datei erstellt hat (geplant Samstag bis Montag 12:45 Zürcher Zeit, oder ein späterer
+erfolgreichen Lauf stand, der die Datei erstellt hat (geplant von Samstag bis einige Stunden vor der Eröffnung am Montag, oder ein späterer
 Lauf von Hand vor dem Stichzeitpunkt); leer, wenn keines eingetragen ist. Ob eine Aktie in den 400 Tagen davor einen
 Bericht hatte, stammt aus derselben Antwort. Ein eingetragenes Datum kann eine Schätzung sein; ein später verschobenes
 Datum oder ein verspäteter Bericht wird nicht korrigiert. Ein Berichtsdatum, das kein Handelstag ist, markiert kein

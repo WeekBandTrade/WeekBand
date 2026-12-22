@@ -2,7 +2,7 @@
 // This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © WeekBand
 // WeekBand Lite: the bands, the 5-day projection, the volatility regime, the earnings warning, the band audit and the
-// Simple view of weekband_risk_tool.pine (its pre-trade check is held back), and nothing else: no position size, no stop
+// Simple view of weekband_risk_tool.pine (its pre-trade check is off), and nothing else: no position size, no stop
 // line on the chart, no table of numbers, no watchlist, no alerts. The code from "helpers" to "band audit" is that of
 // weekband_risk_tool.pine, line for line, so on the same chart both show the same ranges.
 // A risk tool, not a signal: it shows where the close 5 trading days ahead has typically landed (not how far the price can
@@ -58,7 +58,7 @@ showBg    = input.bool(true, "Regime background", group = G_SHOW)
 showRegLb = input.bool(true, "Regime label", group = G_SHOW)
 showEarn  = input.bool(true, "Earnings warning (next 5 trading days)", group = G_SHOW)
 showAudit = input.bool(true, "Band audit table (last 250 daily bars)", group = G_SHOW, tooltip = "Shows how the bands did on this symbol over the last 250 daily bars: coverage of the ±1σ and ±2σ bands and how often the lower ±1σ level was touched.\n\nDE: Zeigt, wie die Bänder bei diesem Symbol in den letzten 250 Tagesbalken abgeschnitten haben: Abdeckung der ±1σ- und ±2σ-Bänder und wie oft die untere ±1σ-Marke berührt wurde.")
-// The pre-trade check (traffic light) is held back until it passes our internal test (decided 2026-12-06):
+// The pre-trade check (traffic light) did not pass its test and is
 // off, with no input to turn it on. Every input of the Risk group served only the check, so they are fixed values
 // here and the settings show nothing that does nothing. An update turns the check back on with CHECK_ON = true and
 // brings back the "Risk check", "Panel position" and Risk inputs. Its rules were cut down to four checks
@@ -129,7 +129,7 @@ tx(string k) =>
         "unit_other_1" => isDe ? "Einheit" : "unit"
         "earn_row" => isDe ? "Quartalszahlen in den nächsten 5 Tagen" : "Earnings in the next 5 days"
         "earn_note" => isDe ? "Quartalszahlen fallen in dieses 5-Tage-Fenster. Der Bereich kann zu eng sein." : "Earnings fall inside this 5-day window. The range may be too narrow."
-        "earn_none" => isDe ? "keine in diesem Fenster" : "none in this window"
+        "earn_none" => isDe ? "kein bekannter Termin in diesem Fenster" : "no upcoming date in this window"
         "earn_unknown" => isDe ? "Termin der Quartalszahlen unbekannt" : "Earnings date unknown"
         "not_tested" => isDe ? "Dieses Symbol steht nicht auf der Liste der getesteten Symbole. Die Zahlen werden trotzdem gezeigt." : "This symbol is not on the list of tested symbols. The numbers are shown anyway."
         "not_tested_crypto" => isDe ? "Krypto ist nicht getestet: Es wird jeden Tag gehandelt, 5 Tagesbalken sind also keine Handelswoche. Die Zahlen werden trotzdem gezeigt." : "Crypto is not tested: it trades every day, so 5 daily bars are not a trading week. The numbers are shown anyway."
@@ -333,7 +333,7 @@ audCell(int c, int r, string txt, color col, string tip) =>
 audRow(int r, string name, float got, string want, color col, string tip) =>
     audCell(0, r, name, col, tip)
     audCell(1, r, na(got) ? "n/a" : str.tostring(100 * got, "0.0") + " %", col, tip)
-    audCell(2, r, want, color.gray, tip)
+    audCell(2, r, want, color.silver, tip)
 audWant(float target) => str.format(tx("aud_want"), str.tostring(100 * target, "0"))
 // Values are grey while fewer than AUDIT_N windows exist; they are never hidden or coloured by how good they are.
 // The Simple view says the same in plain words.
@@ -343,42 +343,42 @@ drawAudit() =>
         // Readable at a glance: the two shares that belong to the typical range. The wide range, the count of a full
         // sample and the reading rule are in the other two views
         small = lastAudN < AUDIT_N
-        col = small ? color.gray : color.white
+        col = small ? color.silver : color.white
         audCell(0, 0, str.format(tx("aud_title"), str.tostring(AUDIT_N)), color.white, TIP_AUD)
-        audCell(1, 0, tx("aud_got"), color.gray, TIP_AUD)
-        audCell(2, 0, tx("aud_head"), color.gray, TIP_AUD)
+        audCell(1, 0, tx("aud_got"), color.silver, TIP_AUD)
+        audCell(2, 0, tx("aud_head"), color.silver, TIP_AUD)
         audRow(1, tx("aud_1"), lastAud1, audWant(P1), col, TIP_AUD1)
         audRow(2, tx("aud_t"), lastAudTouch, tx("aud_none"), col, TIP_AUDT)
         if small
-            audCell(0, 3, tx("aud_n"), color.gray, TIP_AUDN)
-            audCell(1, 3, str.tostring(lastAudN), color.gray, TIP_AUDN)
+            audCell(0, 3, tx("aud_n"), color.silver, TIP_AUDN)
+            audCell(1, 3, str.tostring(lastAudN), color.silver, TIP_AUDN)
             audCell(2, 3, tx("aud_small"), colWarn, TIP_AUDN)
     else if showAudit and isDaily and simple
         small = lastAudN < AUDIT_N
-        col = small ? color.gray : color.white
+        col = small ? color.silver : color.white
         audCell(0, 0, str.format(tx("aud_title"), str.tostring(AUDIT_N)), color.white, TIP_AUD)
-        audCell(1, 0, tx("aud_got"), color.gray, TIP_AUD)
-        audCell(2, 0, tx("aud_head"), color.gray, TIP_AUD)
+        audCell(1, 0, tx("aud_got"), color.silver, TIP_AUD)
+        audCell(2, 0, tx("aud_head"), color.silver, TIP_AUD)
         audRow(1, tx("aud_1"), lastAud1, audWant(P1), col, TIP_AUD1)
         audRow(2, tx("aud_2"), lastAud2, audWant(P2), col, TIP_AUD2)
         audRow(3, tx("aud_t"), lastAudTouch, tx("aud_none"), col, TIP_AUDT)
         audCell(0, 4, tx("aud_n"), col, TIP_AUDN)
         audCell(1, 4, str.tostring(lastAudN), col, TIP_AUDN)
-        audCell(2, 4, small ? tx("aud_small") : tx("aud_full"), small ? colWarn : color.gray, TIP_AUDN)
-        audCell(0, 6, tx("aud_rule"), color.gray, TIP_AUD)
+        audCell(2, 4, small ? tx("aud_small") : tx("aud_full"), small ? colWarn : color.silver, TIP_AUDN)
+        audCell(0, 6, tx("aud_rule"), color.silver, TIP_AUD)
         audTbl.merge_cells(0, 6, 2, 6)
     else if showAudit and isDaily
         small = lastAudN < AUDIT_N
-        col = small ? color.gray : color.white
+        col = small ? color.silver : color.white
         audCell(0, 0, "Band audit, last " + str.tostring(AUDIT_N) + " daily bars", color.white, TIP_AUD)
-        audCell(1, 0, "realised", color.gray, TIP_AUD)
-        audCell(2, 0, "target", color.gray, TIP_AUD)
+        audCell(1, 0, "realised", color.silver, TIP_AUD)
+        audCell(2, 0, "target", color.silver, TIP_AUD)
         audRow(1, "Close inside ±1σ after 5 bars", lastAud1, str.tostring(100 * P1, "0") + " %", col, TIP_AUD1)
         audRow(2, "Close inside ±2σ after 5 bars", lastAud2, str.tostring(100 * P2, "0") + " %", col, TIP_AUD2)
         audRow(3, "−1σ level touched within 5 bars", lastAudTouch, "no target", col, TIP_AUDT)
         audCell(0, 4, "Windows judged", col, TIP_AUDN)
         audCell(1, 4, str.tostring(lastAudN), col, TIP_AUDN)
-        audCell(2, 4, small ? "small sample (< " + str.tostring(AUDIT_N) + ")" : "full sample", small ? colWarn : color.gray, TIP_AUDN)
+        audCell(2, 4, small ? "small sample (< " + str.tostring(AUDIT_N) + ")" : "full sample", small ? colWarn : color.silver, TIP_AUDN)
     // The last row stays empty and see-through: it lifts the table above the dividend and earnings markers at the chart's foot
     if showAudit and isDaily
         audTbl.cell(0, 7, " ", text_size = size.normal)
@@ -425,7 +425,7 @@ fiveAhead(int t, bool us) =>
 // A report between the bar and the end of its 5th trading day (may flag a 6th session). The 15 days only spare the count on most bars
 earnWithin(int e, int t, bool us) => not na(e) and e >= t and e <= t + 15 * DAY_MS and e <= fiveAhead(t, us) + DAY_MS
 
-// ---------------------------------------------------------------- risk inputs of the pre-trade check (lines of the full script's sizer)
+// ---------------------------------------------------------------- risk inputs of the pre-trade check (lines of the Risk Tool's sizer)
 isLong = direction == "Long"
 fxRaw = request.currency_rate(accCcy, syminfo.currency, ignore_invalid_currency = true)
 fx = accCcy == syminfo.currency ? 1.0 : fxRaw   // na (unknown currency code, no rate): the check stays grey
@@ -492,7 +492,7 @@ if hasBand
 var bool lastEarnSoon = false
 if isDaily and barstate.isconfirmed
     lastEarnSoon := earnSoon
-earnText = simple ? tx(lastEarnSoon ? "earn_note" : earnUnknown ? "earn_unknown" : "earn_none") : lastEarnSoon ? "Earnings fall inside this 5-day window (" + str.format_time(int(nextEarn), "MMM d", syminfo.timezone) + "). The range may be too narrow." : earnUnknown ? "Earnings date unknown" : "none in this window"
+earnText = simple ? tx(lastEarnSoon ? "earn_note" : earnUnknown ? "earn_unknown" : "earn_none") : lastEarnSoon ? "Earnings fall inside this 5-day window (" + str.format_time(int(nextEarn), "MMM d", syminfo.timezone) + "). The range may be too narrow." : earnUnknown ? "Earnings date unknown" : "no upcoming date in this window"
 earnTip = lastEarnSoon ? (simple ? fmtDay(int(nextEarn)) : str.format_time(int(nextEarn), "yyyy-MM-dd", syminfo.timezone)) : ""
 earnCol = lastEarnSoon or not earnUnknown ? color.white : color.gray
 
@@ -510,7 +510,7 @@ dayOf(int t) => t - t % DAY_MS
 usDone = time_tradingday == dayOf(usLast) ? usDay1 : timenow >= usLast + US_SESSION_MS ? dayOf(usLast) : usAhead > 1 ? dayOf(usLast) - DAY_MS : time_tradingday
 fcSkipped = barstate.islast and isDaily and usListed and not na(lastTime) and not na(usDone) and dayOf(lastTime) < usDone
 
-// ---------------------------------------------------------------- pre-trade check (held back, see CHECK_ON)
+// ---------------------------------------------------------------- pre-trade check (off, see CHECK_ON)
 // Judges four things and nothing else (external review, 2026-12-06): the forecast is current, the symbol is
 // tested, a tradable size fits the account, and the stop is not inside the typical range. Never the direction of a
 // trade or its chance. Uses the ±1σ band and the close of the last confirmed bar, so the bar still trading changes
@@ -667,12 +667,13 @@ if barstate.islast
                 warn.cell(0, 0, (testedSym ? "" : notVal + "\n") + fcText, text_color = color.yellow, text_size = size.small, text_halign = text.align_left)
             // Standard regime label: one short word in the right margin, one bar right of the newest candle (the live
             // one during a session; at lastBar + 1 it sat on it) but never past the end of the projection, and above
-            // the upper ±2σ level, like the full script's range labels (the two-line label on the left
+            // the upper ±2σ level, like the Risk Tool's range labels (the two-line label on the left
             // covered the newest wicks); the regime, the expected move and a note on the method are in the tooltip. The
             // earnings label ends at the last confirmed bar, its box to the left, so it never reaches the price axis
-            if showRegLb and simple
+            if simple
                 rangeTip = tx("footer") + "\n\n" + tx("range_tip")
-                warn.cell(0, 1, swingsHead(lastRegN) + ": " + tx("reg_" + lastRegime), text_color = color.white, text_size = size.small, text_halign = text.align_left, tooltip = rangeTip)
+                if showRegLb
+                    warn.cell(0, 1, swingsHead(lastRegN) + ": " + tx("reg_" + lastRegime), text_color = color.white, text_size = size.small, text_halign = text.align_left, tooltip = rangeTip)
                 warn.cell(0, 2, str.format(tx("range_line"), fmtDay(endTime), fmtPx(l1Lo), fmtPx(l1Hi)), text_color = color.white, text_size = size.small, text_halign = text.align_left, tooltip = rangeTip)
             if showRegLb and not simple
                 labels.push(label.new(math.min(bar_index + 1, lastBar + H), l2Hi, "Regime", style = label.style_label_lower_left, color = color.new(color.gray, 20), textcolor = color.white, size = size.small, tooltip = "Regime: " + lastRegime + "\nExpected 5-day move ±" + str.tostring(lastMove, "#.##") + " %\n\nScaled on this chart's last " + str.tostring(CAL_N) + " finished 5-day windows. Risk tool, no trade signal."))

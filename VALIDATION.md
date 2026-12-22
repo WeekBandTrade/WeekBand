@@ -10,7 +10,8 @@ repository's history, and we no longer use those figures.
 - **Forecast.** Each day's variance is the squared overnight move plus the Garman-Klass estimate from open, high, low and
   close. A regression on the last day, the last 5 and the last 22 days gives the forecast for the next 5 trading days. Its
   coefficients are the published ones of Andersen, Bollerslev and Diebold (2007), Review of Economics and Statistics 89(4),
-  Table 2B, log form, estimated there on S&P 500 futures.
+  Table 2B, log form, estimated there on S&P 500 futures. The published regression also has a term for price jumps. Daily
+  bars do not show jumps separately, so the script leaves that term out.
 - **Scale.** For each of the last 500 five-day windows of the chart that have ended, the script divides the move by the
   forecast made for that window. The 68.27 % and 95.45 % points of these 500 ratios are the two multiples applied to
   today's forecast. They follow the chart's own history and are recalculated on every bar.
@@ -45,9 +46,9 @@ repository's history, and we no longer use those figures.
 - **The script against the reference:** the Pine script was run offline on the full history of the first ten symbols and of
   ABBV, AVGO and JPM. It gives the same ranges as the reference calculation in Python.
   [forward/forecast.py](forward/forecast.py) uses the same method.
-- **On TradingView:** eleven ranges on single past days were compared on the chart on 19 December 2026. Ten were within
-  the tolerance set beforehand. For the eleventh, IWM on 17 December 2026, the two price sources report a different opening
-  price, and the range differs with it.
+- **On TradingView:** eleven ranges on single past days were compared on the chart on 19 December 2026. Nine matched within
+  1 %. DIA (18 December 2026) was about 3 % off and IWM (17 December 2026) about 9 %: the two price sources report different
+  opening prices for 17 December, and the ranges differ with them.
 
 ## What this does not show
 
@@ -55,6 +56,8 @@ repository's history, and we no longer use those figures.
   methods, scaled the same way, did about as well. The scaling on the chart's own history is what brings the ranges close to
   their targets on average.
 - **Not equal accuracy at all times.** The typical range tends to be too narrow in calm markets and too wide in volatile ones.
+- **Not the first test.** In an earlier study of ours, with rules also set beforehand, this method met four of five criteria
+  and was not accepted: closes inside and outside the typical range did not follow each other at random.
 - **Not a blind test.** The test years had been looked at in earlier studies. The formula was chosen in one of them, on
   prices of every symbol on the list except DIA.
 - **Not much about a single symbol.** For a stock tested one by one, being on the list means that the scaling on the chart's
@@ -73,7 +76,7 @@ repository's history, and we no longer use those figures.
 ## WeekBand Lite and the previous scripts
 
 WeekBand Lite computes its ranges with the same code as the main script, so the tests above hold for both. Until
-20 December 2026 it used the previous method. That method is kept in `legacy/`: a linear model with two fixed factors, the
+December 2026 it used the previous method. That method is kept in `legacy/`: a linear model with two fixed factors, the
 same for every symbol. In the test on the first ten symbols, its typical range held fewer closes than its target. That is
 why the scripts changed. The previous method's [forward record](forward/README.md) is closed.
 

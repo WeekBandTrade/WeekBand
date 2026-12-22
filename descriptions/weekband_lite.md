@@ -18,11 +18,11 @@ WeekBand Lite draws a range for the coming 5 trading days around the last daily 
 
 The Simple view (default) keeps the chart light: the typical range only, a short audit table with two measured shares, no background colour. "Simple + full chart" and the Standard view show everything. The small table sits at the top right; "Table position" in the settings moves it.
 
-[b]What the full version has and this one does not[/b]
+[b]What WeekBand Risk Tool has and this one does not[/b]
 
 A position size for your own stop, a line for that stop, a table with all numbers, a watchlist and alerts.
 
-The traffic light, a pre-trade risk check, is held back until it passes our internal test.
+The traffic light, a pre-trade risk check, did not pass its test and is switched off.
 
 [b]How it works[/b]
 
@@ -97,7 +97,7 @@ Die einfache Ansicht (Voreinstellung) hält den Chart leicht: nur der übliche B
 
 Eine Positionsgrösse für deinen eigenen Stopp, eine Linie für diesen Stopp, eine Tabelle mit allen Zahlen, eine Watchlist und Alarme.
 
-Die Ampel, ein Risiko-Check vor dem Trade, ist zurückgestellt, bis sie unseren internen Test besteht.
+Die Ampel, ein Risiko-Check vor dem Trade, hat ihren Test nicht bestanden und ist ausgeschaltet.
 
 ### Wie es rechnet
 

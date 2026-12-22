@@ -8,7 +8,7 @@
 |---|---|
 | `weekband_risk_tool.pine` | The current script (its title on the chart is WeekBand Chart-Calibrated): the 5-day ranges, the band audit table and a position size for your stop |
 | `weekband_lite.pine` | WeekBand Lite: the same ranges with fewer elements on the chart, and no position size. It is in this repo only, not on TradingView |
-| `legacy/` | The previous scripts, retired on 19 December (Risk Tool) and 20 December 2026 (Lite) |
+| `legacy/` | The previous scripts, retired in December 2026 |
 | `descriptions/` | The descriptions: English in TradingView's markup, and German |
 | `VALIDATION.md` | What was tested, on which symbols, and what that does not show |
 | `forward/` | The weekly forecasts and their scores, see Track record |
@@ -31,8 +31,8 @@ too narrow in calm markets and too wide in volatile ones.
 
 ## Install
 
-1. In the Pine Editor, create a new indicator (Open → New indicator), select all and paste the whole of
-   `weekband_risk_tool.pine` over the template.
+1. Open `weekband_risk_tool.pine` here and press "Copy raw file". On TradingView, open the Pine Editor, open the menu beside
+   the script's name and choose Create new → Indicator. Select all and paste the code over the template.
 2. Save, then Add to chart on a daily (1D) chart. A range appears once the symbol has 527 daily bars.
 
 TradingView Basic allows only one saved script. If you already have one, don't paste over it: saving WeekBand would
