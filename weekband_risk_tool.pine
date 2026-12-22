@@ -4,7 +4,7 @@
 // WeekBand Chart-Calibrated: a volatility risk tool. A risk tool, not a signal: it shows where the close 5 trading days
 // ahead has typically landed (not how far the price can move on the way) and how large a position a stop allows on your
 // account. It never says when to enter or leave a trade.
-// Same display as WeekBand Risk Tool; only the width of the bands is computed differently, from this chart's own bars:
+// The width of the bands is computed from this chart's own bars:
 // 1. Forecast: a HAR regression on daily variances (squared overnight move + Garman-Klass) with the published coefficients
 //    of Andersen, Bollerslev and Diebold (2007), Review of Economics and Statistics 89(4), Table 2B, log form, h = 5,
 //    estimated there on S&P 500 futures; their jump term is set to zero.
@@ -16,6 +16,8 @@
 // 2026-12-20, display only, no band value changes: "out of date" and the end date of the ranges know US market holidays,
 // the earnings warning reaches the 5th trading day in a holiday week, and between the close and the moment TradingView
 // confirms the daily bar the script no longer says "out of date".
+// 2026-12-23, display only, no band value changes: forex and futures charts show the trading day a bar belongs to, no longer
+// the evening on which it opened, and with the direction Short the audit table counts the upper edge.
 // calc_bars_count: only the last 1500 daily bars (about 6 years) are calculated, to stay inside the Basic plan's
 // calculation time. The first 527 are the warm-up (23 for the forecast, 5 until the first window ends, 499 more
 // windows); a band reads its last 527 bars and nothing older, so the cut changes no band value. The regime and the
@@ -67,7 +69,7 @@ showWl    = input.bool(false, "Watchlist table", group = G_SHOW)
 const bool CHECK_ON = false
 showChk   = CHECK_ON
 panelPos  = "Top centre / Oben Mitte"
-showAudit = input.bool(true, "Band audit table (last 250 daily bars)", group = G_SHOW, tooltip = "Shows how the bands did on this symbol over the last 250 daily bars: coverage of the ±1σ and ±2σ bands and how often the lower ±1σ level was touched.\n\nDE: Zeigt, wie die Bänder bei diesem Symbol in den letzten 250 Tagesbalken abgeschnitten haben: Abdeckung der ±1σ- und ±2σ-Bänder und wie oft die untere ±1σ-Marke berührt wurde.")
+showAudit = input.bool(true, "Band audit table (last 250 daily bars)", group = G_SHOW, tooltip = "Shows how the bands did on this symbol over the last 250 daily bars: coverage of the ±1σ and ±2σ bands and how often the ±1σ level on the side of a stop was touched (lower for Long, upper for Short).\n\nDE: Zeigt, wie die Bänder bei diesem Symbol in den letzten 250 Tagesbalken abgeschnitten haben: Abdeckung der ±1σ- und ±2σ-Bänder und wie oft die ±1σ-Marke auf der Seite eines Stopps berührt wurde (untere bei Long, obere bei Short).")
 direction = input.string("Long", "Direction / Richtung", options = ["Long", "Short"], display = display.none, group = G_RISK)
 account   = input.float(10000.0, "Account / Konto", minval = 0, display = display.none, group = G_RISK)
 accCcy    = input.string("USD", "Account currency / Kontowährung (ISO)", display = display.none, group = G_RISK)
@@ -191,7 +193,7 @@ tx(string k) =>
         "aud_head" => isDe ? "Ziel" : "target"
         "aud_1" => isDe ? "Schlusskurs 5 Tage später im üblichen Bereich" : "Close 5 days later inside the typical range"
         "aud_2" => isDe ? "Schlusskurs 5 Tage später im weiten Bereich" : "Close 5 days later inside the wide range"
-        "aud_t" => isDe ? "Untere Grenze des üblichen Bereichs innert 5 Tagen erreicht" : "Lower edge of the typical range reached within 5 days"
+        "aud_t" => isDe ? (direction == "Long" ? "Untere" : "Obere") + " Grenze des üblichen Bereichs innert 5 Tagen erreicht" : (direction == "Long" ? "Lower" : "Upper") + " edge of the typical range reached within 5 days"
         "aud_want" => isDe ? "etwa {0} %" : "about {0} %"
         "aud_none" => isDe ? "kein Ziel" : "no target"
         "aud_n" => isDe ? "Geprüfte 5-Tage-Fenster" : "5-day windows checked"
@@ -202,7 +204,7 @@ tx(string k) =>
 // German numbers: Swiss thousands mark and decimal point (2'000, 182.40); prices keep the symbol's tick format
 fmtNum(float x, string f) => isDe ? str.replace_all(str.tostring(x, f), ",", "'") : str.tostring(x, f)
 fmtPx(float x) => str.tostring(x, format.mintick)
-fmtDay(int t) => str.format_time(t, isDe ? "dd.MM." : "MMM d", syminfo.timezone)
+fmtDay(int t, string zone = "UTC") => str.format_time(t, isDe ? "dd.MM." : "MMM d", zone)
 // The regime compares today's forecast with n earlier forecasts of this symbol: REGIME_WINDOW (3 years of stock
 // sessions) on a mature stock, fewer on a young one, and 756 crypto days are about 2 years
 swingsHead(int n) =>
@@ -290,8 +292,8 @@ harForecast() =>
 // Same timeframe, lookahead_off: the bar's own values.
 ownAdj() =>
     [s, z] = harForecast()
-    [s, z, close, low]
-[ownS5, ownZ, adjClose, adjLow] = request.security(ticker.modify(syminfo.tickerid, adjustment = adjustment.dividends), timeframe.period, ownAdj(), lookahead = barmerge.lookahead_off, calc_bars_count = 1500)
+    [s, z, close, low, high]
+[ownS5, ownZ, adjClose, adjLow, adjHigh] = request.security(ticker.modify(syminfo.tickerid, adjustment = adjustment.dividends), timeframe.period, ownAdj(), lookahead = barmerge.lookahead_off, calc_bars_count = 1500)
 
 // usDay1: the US trading day before SPY's bar; usLast: the open of SPY's newest daily bar, whatever the chart's own
 // newest bar is; usAhead: how many bars SPY has after this one (all three for the skipped-session check)
@@ -326,29 +328,32 @@ string regimeName = regimeOf(pct)
 // How the bands did on this symbol over the last AUDIT_N daily bars. Bar s judges the band made H bars earlier:
 // hw1[H], hw2[H] and adjClose[H] were final at bar s-H, before any of the H bars they are judged on, and no
 // later value ever changes them. Definitions:
-// inside = |ln(close / close[H])| <= half width; touched = lowest low of the H bars after the band's bar <= its
-// lower ±1σ level. Running counters and one history read each: no loop over the window.
+// inside = |ln(close / close[H])| <= half width; touched = the H bars after the band's bar reached its ±1σ level on the
+// stop's side: a low at the lower one for Long, a high at the upper one for Short. Running counters and one history
+// read each: no loop over the window.
 const int AUDIT_N = 250
-// adjClose, adjLow: dividend-adjusted prices (see ownAdj), so a window over an ex-dividend day is judged on the full return
+// adjClose, adjLow, adjHigh: dividend-adjusted prices (see ownAdj), so a window over an ex-dividend day is judged on the full return
 audMove = math.abs(math.log(adjClose / adjClose[H]))
+isLong = direction == "Long"
 audLow = ta.lowest(adjLow, H)
+audHigh = ta.highest(adjHigh, H)
 audHw1 = hw1[H]
 audHw2 = hw2[H]
-audLo1 = adjClose[H] * math.exp(-audHw1)
+audHit = isLong ? audLow <= adjClose[H] * math.exp(-audHw1) : audHigh >= adjClose[H] * math.exp(audHw1)
 audOk = isDaily and barstate.isconfirmed and not na(audHw1) and not na(audHw2) and not na(audMove) and not na(audLow)
 var int cumOk = 0
 var int cumIn1 = 0
 var int cumIn2 = 0
-var int cumLo1 = 0
+var int cumHit = 0
 if audOk
     cumOk += 1
     cumIn1 += audMove <= audHw1 ? 1 : 0
     cumIn2 += audMove <= audHw2 ? 1 : 0
-    cumLo1 += audLow <= audLo1 ? 1 : 0
+    cumHit += audHit ? 1 : 0
 audN = cumOk - nz(cumOk[AUDIT_N])
 audCover1 = audN > 0 ? 1.0 * (cumIn1 - nz(cumIn1[AUDIT_N])) / audN : na
 audCover2 = audN > 0 ? 1.0 * (cumIn2 - nz(cumIn2[AUDIT_N])) / audN : na
-audTouch = audN > 0 ? 1.0 * (cumLo1 - nz(cumLo1[AUDIT_N])) / audN : na
+audTouch = audN > 0 ? 1.0 * (cumHit - nz(cumHit[AUDIT_N])) / audN : na
 // The table shows the last confirmed bar's numbers (on the bar still trading the window would be one bar short)
 var int lastAudN = 0
 var float lastAud1 = na
@@ -362,7 +367,7 @@ if isDaily and barstate.isconfirmed
 const string TIP_AUD = "Self-audit: every one of the last 250 daily bars is compared with the band that was made 5 bars before it. Nothing is hidden: a poor number is shown as it is. Past behaviour, no forecast of direction. Counted on dividend-adjusted prices, whatever the chart's adjustment setting.\n\nDE: Selbstprüfung: Jeder der letzten 250 Tagesbalken wird mit dem Band verglichen, das 5 Balken vorher berechnet wurde. Nichts wird ausgeblendet: Auch eine schlechte Zahl wird gezeigt. Vergangenes Verhalten, keine Richtungsprognose. Gezählt wird mit dividendenbereinigten Kursen, unabhängig von der Bereinigungs-Einstellung des Charts."
 const string TIP_AUD1 = "Share of 5-bar windows whose closing move stayed inside the ±1σ band: |ln(close / close 5 bars earlier)| ≤ half width. The target is 68 %. On a single symbol 250 windows scatter widely around it.\n\nDE: Anteil der 5-Balken-Fenster, deren Schlusskurs innerhalb des ±1σ-Bands blieb: |ln(Schluss / Schluss 5 Balken zuvor)| ≤ halbe Bandbreite. Das Ziel ist 68 %. Bei einem einzigen Symbol streuen 250 Fenster stark darum herum."
 const string TIP_AUD2 = "Share of 5-bar windows whose closing move stayed inside the ±2σ band. The target is 95 %. On a single symbol 250 windows scatter widely around it.\n\nDE: Anteil der 5-Balken-Fenster, deren Schlusskurs innerhalb des ±2σ-Bands blieb. Das Ziel ist 95 %. Bei einem einzigen Symbol streuen 250 Fenster stark darum herum."
-const string TIP_AUDT = "Share of windows in which a daily low of the 5 following bars reached the lower ±1σ level (a stop placed there would have been touched). A measured frequency without a target: the range is sized for the close, not for the path.\n\nDE: Anteil der Fenster, in denen ein Tagestief der 5 folgenden Balken die untere ±1σ-Marke erreichte (ein Stop dort wäre berührt worden). Eine gemessene Häufigkeit ohne Ziel: Der Bereich ist für den Schlusskurs bemessen, nicht für den Weg dorthin."
+string TIP_AUDT = "Share of windows in which " + (isLong ? "a daily low of the 5 following bars reached the lower" : "a daily high of the 5 following bars reached the upper") + " ±1σ level (a stop placed there would have been touched). A measured frequency without a target: the range is sized for the close, not for the path.\n\nDE: Anteil der Fenster, in denen " + (isLong ? "ein Tagestief der 5 folgenden Balken die untere" : "ein Tageshoch der 5 folgenden Balken die obere") + " ±1σ-Marke erreichte (ein Stopp dort wäre berührt worden). Eine gemessene Häufigkeit ohne Ziel: Der Bereich ist für den Schlusskurs bemessen, nicht für den Weg dorthin."
 const string TIP_AUDN = "Number of 5-bar windows that could be judged among the last 250 daily bars. Below 250 the sample is small and the shares move a lot: read them with care. Windows overlap, so they are not independent.\n\nDE: Anzahl der 5-Balken-Fenster, die in den letzten 250 Tagesbalken beurteilt werden konnten. Unter 250 ist die Stichprobe klein und die Anteile schwanken stark: mit Vorsicht lesen. Die Fenster überlappen sich und sind nicht unabhängig."
 
 var table audTbl = table.new(position.bottom_center, 3, 8, border_width = 1)
@@ -413,7 +418,7 @@ drawAudit() =>
         audCell(2, 0, "target", color.silver, TIP_AUD)
         audRow(1, "Close inside ±1σ after 5 bars", lastAud1, str.tostring(100 * P1, "0") + " %", col, TIP_AUD1)
         audRow(2, "Close inside ±2σ after 5 bars", lastAud2, str.tostring(100 * P2, "0") + " %", col, TIP_AUD2)
-        audRow(3, "−1σ level touched within 5 bars", lastAudTouch, "no target", col, TIP_AUDT)
+        audRow(3, (isLong ? "−1σ" : "+1σ") + " level touched within 5 bars", lastAudTouch, "no target", col, TIP_AUDT)
         audCell(0, 4, "Windows judged", col, TIP_AUDN)
         audCell(1, 4, str.tostring(lastAudN), col, TIP_AUDN)
         audCell(2, 4, small ? "small sample (< " + str.tostring(AUDIT_N) + ")" : "full sample", small ? colWarn : color.silver, TIP_AUDN)
@@ -467,7 +472,6 @@ earnWithin(int e, int t, bool us) => not na(e) and e >= t and e <= t + 15 * DAY_
 // The script draws no stop and no target of its own: the edges of the ±1σ range are named as what they are ("Range
 // low", "Range high"), and the trade levels are the user's (external review, 2026-12-06). With no stop typed the
 // size is worked out for a stop at the ±1σ edge on the direction's side.
-isLong = direction == "Long"
 // Account currency -> the symbol's currency; 1 when they are the same, na when no rate exists (no size is shown)
 fxRaw = request.currency_rate(accCcy, syminfo.currency, ignore_invalid_currency = true)
 fx = accCcy == syminfo.currency ? 1.0 : fxRaw   // na (unknown currency code, no rate): no size is shown
@@ -584,7 +588,7 @@ plot(pct, "percentile", display = display.data_window)
 plot(isDaily and barstate.isconfirmed ? audN : na, "audit_n", display = display.data_window)
 plot(isDaily and barstate.isconfirmed ? audCover1 : na, "audit_cover_1s", display = display.data_window)
 plot(isDaily and barstate.isconfirmed ? audCover2 : na, "audit_cover_2s", display = display.data_window)
-plot(isDaily and barstate.isconfirmed ? audTouch : na, "audit_touch_lo1", display = display.data_window)
+plot(isDaily and barstate.isconfirmed ? audTouch : na, "audit_touch_1s", display = display.data_window)
 
 // The latest confirmed forecast, for the lines, labels and tables (the bar still trading has none)
 var int lastBar = na
@@ -601,7 +605,7 @@ var float l2Lo = na
 var float l2Hi = na
 if hasBand
     lastBar := bar_index
-    lastTime := time
+    lastTime := time_tradingday   // 00:00 UTC of the trading day: a forex or futures bar opens on the evening before
     lastClose := close
     lastVol := fcVol
     lastMove := movePct
@@ -616,7 +620,7 @@ var bool lastEarnSoon = false
 if isDaily and barstate.isconfirmed
     lastEarnSoon := earnSoon
 earnText = simple ? tx(lastEarnSoon ? "earn_note" : earnUnknown ? "earn_unknown" : "earn_none") : lastEarnSoon ? "Earnings fall inside this 5-day window (" + str.format_time(int(nextEarn), "MMM d", syminfo.timezone) + "). The range may be too narrow." : earnUnknown ? "Earnings date unknown" : "no upcoming date in this window"
-earnTip = lastEarnSoon ? (simple ? fmtDay(int(nextEarn)) : str.format_time(int(nextEarn), "yyyy-MM-dd", syminfo.timezone)) : ""
+earnTip = lastEarnSoon ? (simple ? fmtDay(int(nextEarn), syminfo.timezone) : str.format_time(int(nextEarn), "yyyy-MM-dd", syminfo.timezone)) : ""
 earnCol = lastEarnSoon or not earnUnknown ? color.white : color.gray
 
 // ---------------------------------------------------------------- skipped sessions
@@ -795,7 +799,7 @@ if barstate.islast
             labels.push(lvlLabel(l1Lo, lastClose, "Range low", colP1, "Range low " + fmtPx(l1Lo) + edgeTip + "low reaches the lower edge more often than the close ends below it."))
         // The forecast's date at a glance: under the lowest projected line, the box ending at the last confirmed bar so
         // it cannot reach the price axis. When the forecast is out of date it says so
-        fcDay = simple ? fmtDay(lastTime) : str.format_time(lastTime, "yyyy-MM-dd", syminfo.timezone)
+        fcDay = simple ? fmtDay(lastTime) : str.format_time(lastTime, "yyyy-MM-dd", "UTC")
         fcText = simple ? str.format(tx(fcKey), fcDay) : (fcStale ? "OUT OF DATE: forecast from the close of " + fcDay + "\n" + fcWhy : "Forecast from the close of " + fcDay)
         labels.push(label.new(lastBar, lean ? l1Lo : l2Lo, fcText, style = label.style_label_upper_right, color = color.new(fcStale ? colWarn : color.gray, 20), textcolor = fcStale ? color.black : color.white, size = size.small, textalign = text.align_left))
         // The short Standard regime label stays centred over the bar; the long Simple one (corner table off) and the
@@ -850,7 +854,7 @@ if barstate.islast
                 r += 1
         else if tblOn
             tbl.cell(0, r, fcStale ? "OUT OF DATE: forecast from the close of" : "Forecast from the close of", text_color = fcStale ? colWarn : color.white, text_halign = text.align_left, text_size = size.normal)
-            tbl.cell(1, r, na(lastTime) ? "calibrating: " + str.tostring(scores.srt.size()) + " of " + str.tostring(CAL_N) + " windows" : str.format_time(lastTime, "yyyy-MM-dd", syminfo.timezone), text_color = fcStale ? colWarn : color.white, text_size = size.normal)
+            tbl.cell(1, r, na(lastTime) ? "calibrating: " + str.tostring(scores.srt.size()) + " of " + str.tostring(CAL_N) + " windows" : str.format_time(lastTime, "yyyy-MM-dd", "UTC"), text_color = fcStale ? colWarn : color.white, text_size = size.normal)
             r += 1
             if not na(lastBar)
                 r := tbl.row(r, "Forecast vol (ann.)", str.tostring(100 * lastVol, fmt) + " %")

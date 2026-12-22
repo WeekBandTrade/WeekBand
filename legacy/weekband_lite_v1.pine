@@ -92,7 +92,7 @@ b2On = showB2 and not lean
 // Heikin Ashi, Renko and other non-standard charts report 1D too, but their OHLC are not the real prices
 isDaily = timeframe.isdaily and timeframe.multiplier == 1 and chart.is_standard
 // Two different states. The model calculates wherever its inputs exist: any standard 1D chart with volume gets
-// numbers. Directly tested for the free beta are only daily bars of US-listed stocks and of the three broad ETFs
+// numbers. Directly tested are only daily bars of US-listed stocks and of the three broad ETFs
 // of the markets test. Everything else shows its numbers with a "not tested" note and no status colour. Crypto
 // too: it passed the coverage rule on its own bars (SUPPORTED_TYPES), but in a market that trades every day 5 daily
 // bars are not a trading week.

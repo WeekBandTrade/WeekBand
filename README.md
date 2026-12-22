@@ -6,7 +6,7 @@
 
 | File | What it is |
 |---|---|
-| `weekband_risk_tool.pine` | The current script (its title on the chart is WeekBand Chart-Calibrated): the 5-day ranges, the band audit table and a position size for your stop |
+| `weekband_risk_tool.pine` | The current script (called WeekBand on the chart and WeekBand Chart-Calibrated in your own list of scripts on TradingView): the 5-day ranges, the band audit table and a position size for your stop |
 | `weekband_lite.pine` | WeekBand Lite: the same ranges with fewer elements on the chart, and no position size. It is in this repo only, not on TradingView |
 | `legacy/` | The previous scripts, retired in December 2026 |
 | `descriptions/` | The descriptions: English in TradingView's markup, and German |
