@@ -147,6 +147,10 @@ after 52 scored weeks, with fixed limits. With two scored weeks it will never ap
 **Note of 19 December 2026.** The candidate is compared week by week with the first record. That record is closed, so no
 further common weeks can arise and the comparison described below will not reach its 26 or 52 weeks.
 
+**Note of 22 December 2026.** Everything on that branch outside its folder forward/candidate-earnings, such as the
+descriptions, VALIDATION.md and the picture, is from before the change of method and describes the previous one. We no
+longer use the figures there.
+
 **Candidate record with earnings windows.** Added on 2026-12-18. From the close of 18 December 2026 a second forecast
 for the same 23 symbols is recorded on the branch
 [`candidate-earnings`](https://github.com/WeekBandTrade/WeekBand/tree/candidate-earnings) of this repository, in
@@ -373,6 +377,10 @@ Wortlaut und ihre Grenzen stehen in der [Fassung vom 19. Dezember 2026](https://
 **Hinweis vom 19. Dezember 2026.** Der Kandidat wird Woche für Woche mit der ersten Bilanz verglichen. Diese ist
 abgeschlossen; es entstehen also keine weiteren gemeinsamen Wochen, und der unten beschriebene Vergleich erreicht seine 26
 oder 52 Wochen nicht.
+
+**Hinweis vom 22. Dezember 2026.** Alles auf diesem Branch ausserhalb des Ordners forward/candidate-earnings, etwa die
+Beschreibungen, VALIDATION.md und das Bild, stammt aus der Zeit vor dem Methodenwechsel und beschreibt die frühere
+Methode. Die Zahlen dort verwenden wir nicht mehr.
 
 **Kandidat mit Berichtsfenstern.** Ergänzt am 18.12.2026. Ab dem Schlusskurs vom 18. Dezember 2026 wird für dieselben
 23 Symbole eine zweite Prognose aufgezeichnet, im Branch
