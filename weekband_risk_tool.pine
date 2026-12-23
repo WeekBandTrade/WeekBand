@@ -18,7 +18,7 @@
 // confirms the daily bar the script no longer says "out of date".
 // 2026-12-23, display only, no band value changes: forex and futures charts show the trading day a bar belongs to, no longer
 // the evening on which it opened, and with the direction Short the audit table counts the upper edge. On futures and all other
-// markets the end date of the ranges leaves out the market's holidays too, by TradingView's calendar.
+// markets the end date of the ranges now follows TradingView's calendar, which knows most exchange holidays, not all.
 // calc_bars_count: only the last 1500 daily bars (about 6 years) are calculated, to stay inside the Basic plan's
 // calculation time. The first 527 are the warm-up (23 for the forecast, 5 until the first window ends, 499 more
 // windows); a band reads its last 527 bars and nothing older, so the cut changes no band value. The regime and the
@@ -141,7 +141,7 @@ tx(string k) =>
         "range2" => isDe ? "Weiter Bereich des Schlusskurses am {0}" : "Wide range of the close on {0}"
         "from_to" => isDe ? "{0} bis {1}" : "{0} to {1}"
         "range_line" => isDe ? "Üblicher Bereich des Schlusskurses am {0}: {1} bis {2}" : "Typical range of the close on {0}: {1} to {2}"
-        "range_tip" => isDe ? "Wo der Schlusskurs 5 Handelstage nach dem letzten Schlusskurs üblicherweise liegt. Nicht, wie weit sich der Kurs unterwegs bewegen kann: Innerhalb der 5 Tage erreicht er eine Grenze öfter, als er ausserhalb schliesst. Bei US-Aktien und US-ETFs lässt das Datum die geplanten Börsenfeiertage aus. Für alle anderen Märkte folgt es dem Kalender von TradingView. Dort kann ein Feiertag fehlen, dann liegt das Datum einen Tag daneben." : "Where the close 5 trading days after the last close usually lands. Not how far the price can move on the way: within the 5 days it reaches an edge more often than it closes outside. For US stocks and ETFs the date leaves out the planned market holidays. For all other markets it follows TradingView's calendar, which can miss a holiday: the date is then a day off."
+        "range_tip" => isDe ? "Wo der Schlusskurs 5 Handelstage nach dem letzten Schlusskurs üblicherweise liegt. Nicht, wie weit sich der Kurs unterwegs bewegen kann: Innerhalb der 5 Tage erreicht er eine Grenze öfter, als er ausserhalb schliesst. Bei US-Aktien und US-ETFs lässt das Datum die geplanten Börsenfeiertage aus. Für alle anderen Märkte folgt es dem Kalender von TradingView. Dort kann ein Feiertag fehlen, dann liegt das Datum einen Handelstag daneben." : "Where the close 5 trading days after the last close usually lands. Not how far the price can move on the way: within the 5 days it reaches an edge more often than it closes outside. For US stocks and ETFs the date leaves out the planned market holidays. For all other markets it follows TradingView's calendar, which can miss a holiday: the date is then one trading day off."
         "swings_now" => isDe ? "Erwartete Schwankung im {0}-Jahres-Vergleich" : "Expected swings vs. the last {0} years"
         "swings_now_1" => isDe ? "Erwartete Schwankung im Vergleich zum letzten Jahr" : "Expected swings vs. the last year"
         "reg_low" => isDe ? "tiefer als normal" : "lower than normal"
@@ -431,7 +431,7 @@ drawAudit() =>
 // The bar's own day plus 5 trading days, for the dates on screen and the earnings warning only: no forecast, no band and no audit number reads
 // this. US-listed stocks, ADRs and funds: Monday to Friday without the planned full-day holidays of the New York exchanges, by their rules. An unplanned
 // closure (storm, day of mourning) has no rule: the date is then one trading day early. Every other market (futures, other exchanges, forex, crypto):
-// the 5th bar ahead by TradingView's own calendar, which knows most holidays but has missed a New Year's Day before.
+// the 5th bar ahead by TradingView's own calendar. It knows most exchange holidays, but has missed some New Year's Days and knows none for OANDA's spot gold.
 const int DAY_MS = 86400000
 usListed = syminfo.country == "US" and (syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "dr")   // dr: ADRs
 // A holiday with a fixed date: on a Saturday the Friday before is free, on a Sunday the Monday after (not across New Year: 31 December is a session)
@@ -469,8 +469,8 @@ fiveAhead(int t, bool us) =>
         c = time_close("", bars_back = -H) - 1   // the last moment of that bar: its date at the exchange is the trading day
         day := timestamp("UTC", year(c), month(c), dayofmonth(c), 0, 0)
     day
-// A report between the bar and the end of its 5th trading day (may flag a 6th session). The 15 days only spare the count on most bars
-earnWithin(int e, int t, bool us) => not na(e) and e >= t and e <= t + 15 * DAY_MS and e <= fiveAhead(t, us) + DAY_MS
+// A report between the bar and the end of its 5th trading day (may flag a 6th session). The 25 days only spare the count on most bars
+earnWithin(int e, int t, bool us) => not na(e) and e >= t and e <= t + 25 * DAY_MS and e <= fiveAhead(t, us) + DAY_MS
 
 // ---------------------------------------------------------------- position sizer
 // The script draws no stop and no target of its own: the edges of the ±1σ range are named as what they are ("Range
@@ -557,7 +557,7 @@ if wlOn and isDaily and barstate.isconfirmed
             wlMove.set(k, wlMoves.get(k))
             wlRegime.set(k, regimeOf(wlRanks.get(k)))
             e = wlEarns.get(k)
-            wlEarnSoon.set(k, earnWithin(e, time, true))   // US days whatever the chart shows: never fewer than 7 calendar days
+            wlEarnSoon.set(k, earnWithin(e, math.max(time, time_tradingday), true))   // US days whatever the chart shows; a futures or forex bar opens on the evening before
 
 // ---------------------------------------------------------------- chart
 // Bands made 5 bars ago, drawn where their 5-day window ends: compare them with the close of this bar.

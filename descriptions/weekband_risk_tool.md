@@ -19,7 +19,7 @@ WeekBand Chart-Calibrated shows how far a price has usually moved over the next 
 [*]Earnings note when a report falls inside the 5-day window ("The range may be too narrow"); a stock without a known date says so in grey. ETFs and crypto report no earnings and get no earnings row.
 [/list]
 
-The Simple view (default) says all this in sentences, in English or German, and keeps the chart light: the typical range only, a short audit table with two measured shares, no background colour. "Simple + full chart" adds the wide range, the background colour and the long audit table. The Standard view adds the numbers: forecast volatility and the edges of the typical range, labelled "Range low" and "Range high". The script draws no stop and no target of its own. The only stop on the chart is the one you type. A watchlist of up to 20 symbols can be switched on in the settings. TradingView's alert window offers three alerts: band touched, swings turn much higher than normal, earnings ahead.
+The Simple view (default) says all this in sentences, in English or German, and keeps the chart light: the typical range only, a short audit table with two measured shares, no background colour. "Simple + full chart" adds the wide range, the background colour and the long audit table. The Standard view adds the numbers: forecast volatility and the edges of the typical range, labelled "Range low" and "Range high". The script draws no stop and no target of its own. The only stop on the chart is the one you type. A watchlist of up to 20 symbols can be switched on in the settings. TradingView's alert window offers three alerts: band touched, swings turn much higher than normal, earnings ahead. They need a paid TradingView plan: the free Basic plan allows no alerts from scripts (as of 23 December 2026).
 
 The traffic light, a pre-trade risk check, did not pass its test and is switched off.
 
@@ -63,7 +63,7 @@ The tested companies are large today; companies that shrank or were delisted are
 [*]Read the size, and compare your stop with the typical range shown above it. Then look at the audit table to see how the bands did on this symbol.
 [/list]
 
-Set alerts to "Once Per Bar Close".
+Set alerts to "Once Per Bar Close". TradingView shows a general note there that a script like this can repaint. The three alerts use closed daily bars only.
 
 Language: the Simple view can be switched to German. Every German text is the translation of the English text you see with Language set to English, and the input names carry both languages ("Your stop / Dein Stopp").
 
@@ -78,7 +78,7 @@ Language: the Simple view can be switched to German. Every German text is the tr
 [*]Gaps. A stop can be filled worse than its price, so the loss can be larger than the risk you set.
 [*]The script calculates the last 1,500 daily bars. A higher "Calculated bars" setting adds nothing. A symbol needs 527 daily bars before the first range; until then the script says "Calibrating". The comparison with its own past needs 252 forecasts.
 [*]Dividends. The forecast, the multiples and the audit table use dividend-adjusted prices whatever your chart's setting is. The lines are drawn on the prices your chart shows. On an unadjusted chart a candle can cross a band on an ex-dividend day without the table counting it.
-[*]The end date of the ranges leaves out the planned US market holidays for US stocks and ETFs. An unplanned closure makes it one trading day early. For futures and all other markets it follows TradingView's calendar, which can miss a holiday: the date is then a day off.
+[*]The end date of the ranges leaves out the planned US market holidays for US stocks and ETFs. An unplanned closure makes it one trading day early. For futures and all other markets it follows TradingView's calendar, which can miss a holiday: the date is then one trading day off.
 [*]TradingView's data differ from those of the tests, so the values on your chart can differ from the tested ones. Past coverage does not guarantee future coverage.
 [/list]
 
@@ -103,7 +103,7 @@ For information and education only. This is not investment advice and not a reco
 - **Schwankung im Vergleich zur eigenen Vergangenheit.** Die heutige Prognose gegenüber den 756 vorherigen Tagesprognosen desselben Symbols, rund 3 Jahre: tiefer als normal (unter dem 25. Perzentil), normal, höher als normal (über dem 75.), viel höher als normal (über dem 95.). Auch als Hintergrundfarbe, ausser in der schlichten einfachen Ansicht.
 - **Hinweis auf Quartalszahlen**, wenn ein Bericht in das 5-Tage-Fenster fällt («Der Bereich kann zu eng sein»); bei einer Aktie ohne bekannten Termin steht das in Grau da. ETFs und Krypto haben keine Quartalszahlen und bekommen keine Zeile dazu.
 
-Die einfache Ansicht (Voreinstellung) sagt das in Sätzen, auf Deutsch oder Englisch, und hält den Chart leicht: nur der übliche Bereich, eine kurze Prüftabelle mit zwei gemessenen Anteilen, keine Hintergrundfarbe. «Simple + full chart» ergänzt den weiten Bereich, die Hintergrundfarbe und die lange Prüftabelle. Die Standardansicht ergänzt die Zahlen: prognostizierte Volatilität und die Grenzen des üblichen Bereichs, beschriftet mit «Range low» und «Range high». Das Skript zeichnet keinen eigenen Stopp und kein Ziel. Der einzige Stopp im Chart ist der, den du eingibst. Eine Watchlist mit bis zu 20 Symbolen lässt sich in den Einstellungen einschalten. Im Alarmfenster von TradingView stehen drei Alarme zur Wahl: Band berührt, Schwankung wird viel höher als normal, Quartalszahlen stehen an.
+Die einfache Ansicht (Voreinstellung) sagt das in Sätzen, auf Deutsch oder Englisch, und hält den Chart leicht: nur der übliche Bereich, eine kurze Prüftabelle mit zwei gemessenen Anteilen, keine Hintergrundfarbe. «Simple + full chart» ergänzt den weiten Bereich, die Hintergrundfarbe und die lange Prüftabelle. Die Standardansicht ergänzt die Zahlen: prognostizierte Volatilität und die Grenzen des üblichen Bereichs, beschriftet mit «Range low» und «Range high». Das Skript zeichnet keinen eigenen Stopp und kein Ziel. Der einzige Stopp im Chart ist der, den du eingibst. Eine Watchlist mit bis zu 20 Symbolen lässt sich in den Einstellungen einschalten. Im Alarmfenster von TradingView stehen drei Alarme zur Wahl: Band berührt, Schwankung wird viel höher als normal, Quartalszahlen stehen an. Dafür braucht es einen bezahlten TradingView-Plan: Der kostenlose Basic-Plan erlaubt keine Alarme aus Skripten (Stand 23. Dezember 2026).
 
 Die Ampel, ein Risiko-Check vor dem Trade, hat ihren Test nicht bestanden und ist ausgeschaltet.
 
@@ -140,7 +140,7 @@ Die getesteten Firmen sind heute gross; Firmen, die geschrumpft sind oder dekoti
 3. Deinen Stopp eingeben, und den geplanten Einstieg, falls er vom letzten Schlusskurs abweicht.
 4. Die Grösse lesen und deinen Stopp mit dem üblichen Bereich darüber vergleichen. Dann in der Prüftabelle nachsehen, wie die Bänder bei diesem Symbol abgeschnitten haben.
 
-Alarme auf «Einmal pro Balkenschluss» stellen.
+Alarme auf «Einmal pro Balkenschluss» stellen. TradingView zeigt dort einen allgemeinen Hinweis, dass ein solches Skript nachträglich neu zeichnen kann. Die drei Alarme benutzen nur abgeschlossene Tagesbalken.
 
 ### Grenzen
 
@@ -152,7 +152,7 @@ Alarme auf «Einmal pro Balkenschluss» stellen.
 - Kurslücken. Ein Stopp kann schlechter ausgeführt werden als sein Preis, der Verlust also grösser sein als das eingestellte Risiko.
 - Das Skript berechnet die letzten 1'500 Tagesbalken. Ein höherer Wert bei «Calculated bars» bringt nichts. Ein Symbol braucht 527 Tagesbalken bis zum ersten Bereich; bis dahin zeigt das Skript «Kalibriert noch». Der Vergleich mit der eigenen Vergangenheit braucht 252 Prognosen.
 - Dividenden. Prognose, Vielfache und Prüftabelle rechnen mit dividendenbereinigten Kursen, unabhängig von der Einstellung des Charts. Die Linien liegen auf den Kursen, die dein Chart zeigt. In einem unbereinigten Chart kann eine Kerze an einem Ex-Dividenden-Tag ein Band kreuzen, ohne dass die Tabelle es zählt.
-- Das Enddatum der Bereiche lässt bei US-Aktien und US-ETFs die geplanten Börsenfeiertage aus. Nach einer ungeplanten Schliessung liegt es einen Handelstag zu früh. Bei Futures und allen anderen Märkten folgt es dem Kalender von TradingView. Dort kann ein Feiertag fehlen, dann liegt das Datum einen Tag daneben.
+- Das Enddatum der Bereiche lässt bei US-Aktien und US-ETFs die geplanten Börsenfeiertage aus. Nach einer ungeplanten Schliessung liegt es einen Handelstag zu früh. Bei Futures und allen anderen Märkten folgt es dem Kalender von TradingView. Dort kann ein Feiertag fehlen, dann liegt das Datum einen Handelstag daneben.
 - Die Daten von TradingView weichen von denen der Tests ab; die Werte in deinem Chart können deshalb von den getesteten abweichen. Vergangene Abdeckung garantiert keine künftige.
 
 Nur zur Information und Bildung. Keine Anlageberatung und keine Empfehlung, etwas zu kaufen oder zu verkaufen. Das Skript misst vergangene Kursspannen. Beim Handeln kann mehr verloren gehen als der Abstand zum Stopp. Für deine Entscheidungen und Positionsgrössen bist du selbst verantwortlich.
