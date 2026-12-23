@@ -17,7 +17,8 @@
 // the earnings warning reaches the 5th trading day in a holiday week, and between the close and the moment TradingView
 // confirms the daily bar the script no longer says "out of date".
 // 2026-12-23, display only, no band value changes: forex and futures charts show the trading day a bar belongs to, no longer
-// the evening on which it opened, and with the direction Short the audit table counts the upper edge.
+// the evening on which it opened, and with the direction Short the audit table counts the upper edge. On futures and all other
+// markets the end date of the ranges leaves out the market's holidays too, by TradingView's calendar.
 // calc_bars_count: only the last 1500 daily bars (about 6 years) are calculated, to stay inside the Basic plan's
 // calculation time. The first 527 are the warm-up (23 for the forecast, 5 until the first window ends, 499 more
 // windows); a band reads its last 527 bars and nothing older, so the cut changes no band value. The regime and the
@@ -140,7 +141,7 @@ tx(string k) =>
         "range2" => isDe ? "Weiter Bereich des Schlusskurses am {0}" : "Wide range of the close on {0}"
         "from_to" => isDe ? "{0} bis {1}" : "{0} to {1}"
         "range_line" => isDe ? "Üblicher Bereich des Schlusskurses am {0}: {1} bis {2}" : "Typical range of the close on {0}: {1} to {2}"
-        "range_tip" => isDe ? "Wo der Schlusskurs 5 Handelstage nach dem letzten Schlusskurs üblicherweise liegt. Nicht, wie weit sich der Kurs unterwegs bewegen kann: Innerhalb der 5 Tage erreicht er eine Grenze öfter, als er ausserhalb schliesst. Bei US-Aktien und US-ETFs lässt das Datum die geplanten Börsenfeiertage aus. Für andere Märkte kennt das Skript sie nicht, dort kann das Datum zu früh sein." : "Where the close 5 trading days after the last close usually lands. Not how far the price can move on the way: within the 5 days it reaches an edge more often than it closes outside. For US stocks and ETFs the date leaves out the planned market holidays. For other markets the script does not know them, so there the date can be too early."
+        "range_tip" => isDe ? "Wo der Schlusskurs 5 Handelstage nach dem letzten Schlusskurs üblicherweise liegt. Nicht, wie weit sich der Kurs unterwegs bewegen kann: Innerhalb der 5 Tage erreicht er eine Grenze öfter, als er ausserhalb schliesst. Bei US-Aktien und US-ETFs lässt das Datum die geplanten Börsenfeiertage aus. Für alle anderen Märkte folgt es dem Kalender von TradingView. Dort kann ein Feiertag fehlen, dann liegt das Datum einen Tag daneben." : "Where the close 5 trading days after the last close usually lands. Not how far the price can move on the way: within the 5 days it reaches an edge more often than it closes outside. For US stocks and ETFs the date leaves out the planned market holidays. For all other markets it follows TradingView's calendar, which can miss a holiday: the date is then a day off."
         "swings_now" => isDe ? "Erwartete Schwankung im {0}-Jahres-Vergleich" : "Expected swings vs. the last {0} years"
         "swings_now_1" => isDe ? "Erwartete Schwankung im Vergleich zum letzten Jahr" : "Expected swings vs. the last year"
         "reg_low" => isDe ? "tiefer als normal" : "lower than normal"
@@ -429,7 +430,8 @@ drawAudit() =>
 // ---------------------------------------------------------------- trading days ahead
 // The bar's own day plus 5 trading days, for the dates on screen and the earnings warning only: no forecast, no band and no audit number reads
 // this. US-listed stocks, ADRs and funds: Monday to Friday without the planned full-day holidays of the New York exchanges, by their rules. An unplanned
-// closure (storm, day of mourning) has no rule: the date is then one trading day early. Other exchanges: 7 calendar days; crypto: 5.
+// closure (storm, day of mourning) has no rule: the date is then one trading day early. Every other market (futures, other exchanges, forex, crypto):
+// the 5th bar ahead by TradingView's own calendar, which knows most holidays but has missed a New Year's Day before.
 const int DAY_MS = 86400000
 usListed = syminfo.country == "US" and (syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "dr")   // dr: ADRs
 // A holiday with a fixed date: on a Saturday the Friday before is free, on a Sunday the Monday after (not across New Year: 31 December is a session)
@@ -453,6 +455,7 @@ usHoliday(int t) =>
         m == 11 => w == dayofweek.thursday and d >= 22 and d <= 28                          // Thanksgiving
         m == 12 => fixedDay(d, w, 25)                                                       // Christmas
         => false
+// t: a day of the current bar, the else branch counts from that bar
 fiveAhead(int t, bool us) =>
     int day = t
     if us
@@ -463,7 +466,8 @@ fiveAhead(int t, bool us) =>
             if w != dayofweek.saturday and w != dayofweek.sunday and not usHoliday(day)
                 left -= 1
     else
-        day += (syminfo.type == "crypto" ? 5 : 7) * DAY_MS
+        c = time_close("", bars_back = -H) - 1   // the last moment of that bar: its date at the exchange is the trading day
+        day := timestamp("UTC", year(c), month(c), dayofmonth(c), 0, 0)
     day
 // A report between the bar and the end of its 5th trading day (may flag a 6th session). The 15 days only spare the count on most bars
 earnWithin(int e, int t, bool us) => not na(e) and e >= t and e <= t + 15 * DAY_MS and e <= fiveAhead(t, us) + DAY_MS
@@ -593,6 +597,7 @@ plot(isDaily and barstate.isconfirmed ? audTouch : na, "audit_touch_1s", display
 // The latest confirmed forecast, for the lines, labels and tables (the bar still trading has none)
 var int lastBar = na
 var int lastTime = na
+var int endTime = na          // the day 5 trading days after it
 var float lastClose = na
 var float lastVol = na
 var float lastMove = na
@@ -606,6 +611,7 @@ var float l2Hi = na
 if hasBand
     lastBar := bar_index
     lastTime := time_tradingday   // 00:00 UTC of the trading day: a forex or futures bar opens on the evening before
+    endTime := fiveAhead(lastTime, usListed)
     lastClose := close
     lastVol := fcVol
     lastMove := movePct
@@ -630,7 +636,7 @@ earnCol = lastEarnSoon or not earnUnknown ? color.white : color.gray
 // until then that day's forecast does not exist yet. On a chart without it, SPY's newest bar (usLast) counts as closed
 // 6.5 hours after its open. While it is still trading SPY's own count decides: with more than one SPY bar after this
 // chart's last one (usAhead) a finished session was skipped, with one it was not, whatever holidays lie between.
-// US-listed stocks, ADRs and funds only: other exchanges and crypto keep calendars of their own, which Pine cannot read.
+// US-listed stocks, ADRs and funds only: other exchanges and crypto keep calendars of their own.
 // shortcut: an early close (13:00) counts as closed only at 16:00, so a skipped half day shows three hours late.
 const int US_SESSION_MS = 23400000
 dayOf(int t) => t - t % DAY_MS
@@ -696,8 +702,6 @@ chkLight = switch chkWhy
     "risk_too_high" => "red"
     "too_expensive" => "red"
     => "grey"
-// The day 5 trading days after the last close
-endTime = barstate.islast ? fiveAhead(lastTime, usListed) : na
 unitWord(float q) => isCrypto ? syminfo.basecurrency : tx("unit_" + (syminfo.type == "stock" or syminfo.type == "fund" ? syminfo.type : "other") + (q == 1 ? "_1" : ""))
 // What the size was worked out for: the side, the entry and the stop. Always shown with the size, whatever else is hidden:
 // a price typed for another symbol or an older plan stays in the settings

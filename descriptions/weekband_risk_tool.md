@@ -78,7 +78,7 @@ Language: the Simple view can be switched to German. Every German text is the tr
 [*]Gaps. A stop can be filled worse than its price, so the loss can be larger than the risk you set.
 [*]The script calculates the last 1,500 daily bars. A higher "Calculated bars" setting adds nothing. A symbol needs 527 daily bars before the first range; until then the script says "Calibrating". The comparison with its own past needs 252 forecasts.
 [*]Dividends. The forecast, the multiples and the audit table use dividend-adjusted prices whatever your chart's setting is. The lines are drawn on the prices your chart shows. On an unadjusted chart a candle can cross a band on an ex-dividend day without the table counting it.
-[*]The end date of the ranges leaves out the planned US market holidays for US stocks and ETFs. An unplanned closure makes it one trading day early, and for other markets the script does not know the holidays.
+[*]The end date of the ranges leaves out the planned US market holidays for US stocks and ETFs. An unplanned closure makes it one trading day early. For futures and all other markets it follows TradingView's calendar, which can miss a holiday: the date is then a day off.
 [*]TradingView's data differ from those of the tests, so the values on your chart can differ from the tested ones. Past coverage does not guarantee future coverage.
 [/list]
 
@@ -152,7 +152,7 @@ Alarme auf «Einmal pro Balkenschluss» stellen.
 - Kurslücken. Ein Stopp kann schlechter ausgeführt werden als sein Preis, der Verlust also grösser sein als das eingestellte Risiko.
 - Das Skript berechnet die letzten 1'500 Tagesbalken. Ein höherer Wert bei «Calculated bars» bringt nichts. Ein Symbol braucht 527 Tagesbalken bis zum ersten Bereich; bis dahin zeigt das Skript «Kalibriert noch». Der Vergleich mit der eigenen Vergangenheit braucht 252 Prognosen.
 - Dividenden. Prognose, Vielfache und Prüftabelle rechnen mit dividendenbereinigten Kursen, unabhängig von der Einstellung des Charts. Die Linien liegen auf den Kursen, die dein Chart zeigt. In einem unbereinigten Chart kann eine Kerze an einem Ex-Dividenden-Tag ein Band kreuzen, ohne dass die Tabelle es zählt.
-- Das Enddatum der Bereiche lässt bei US-Aktien und US-ETFs die geplanten Börsenfeiertage aus. Nach einer ungeplanten Schliessung liegt es einen Handelstag zu früh, und für andere Märkte kennt das Skript die Feiertage nicht.
+- Das Enddatum der Bereiche lässt bei US-Aktien und US-ETFs die geplanten Börsenfeiertage aus. Nach einer ungeplanten Schliessung liegt es einen Handelstag zu früh. Bei Futures und allen anderen Märkten folgt es dem Kalender von TradingView. Dort kann ein Feiertag fehlen, dann liegt das Datum einen Tag daneben.
 - Die Daten von TradingView weichen von denen der Tests ab; die Werte in deinem Chart können deshalb von den getesteten abweichen. Vergangene Abdeckung garantiert keine künftige.
 
 Nur zur Information und Bildung. Keine Anlageberatung und keine Empfehlung, etwas zu kaufen oder zu verkaufen. Das Skript misst vergangene Kursspannen. Beim Handeln kann mehr verloren gehen als der Abstand zum Stopp. Für deine Entscheidungen und Positionsgrössen bist du selbst verantwortlich.
